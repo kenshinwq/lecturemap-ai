@@ -1,0 +1,4 @@
+key          = "lecturemap/prod.tfstate"
+region       = "eu-north-1"
+use_lockfile = true
+encrypt      = true

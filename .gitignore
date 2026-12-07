@@ -1,0 +1,12 @@
+.venv/
+build/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.terraform/
+*.tfstate*
+*.tfplan
+*.auto.tfvars
+.env
+access-code.txt
