@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --cov=src/lambda --cov-report=term-missing --cov-fail-under=80"
+
+[tool.ruff]
+line-length = 110
+src = ["src/lambda", "tests"]
