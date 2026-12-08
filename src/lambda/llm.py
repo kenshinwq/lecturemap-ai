@@ -32,7 +32,8 @@ def bedrock():
 def parse(text):
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
     try:
-        return json.loads(text[text.index("{"):text.rindex("}") + 1])
+        # Reads the first object only: Qwen sometimes adds an extra closing brace.
+        return json.JSONDecoder().raw_decode(text, text.index("{"))[0]
     except ValueError:
         raise InvalidModelOutput("the reply holds no JSON object") from None
 

@@ -1,0 +1,45 @@
+/* The black window: a lecture seen as a constellation */
+.window { position: relative; overflow: clip; border-radius: 18px; background: var(--night); color: #fff; height: clamp(520px, calc(100dvh - 296px), 860px); }
+.home .window { height: clamp(460px, 78dvh, 800px); }
+.sky { position: absolute; inset: 0; user-select: none; }
+.rays { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.radar { z-index: 3; }
+.ray { stroke: #8f8f8f; stroke-width: 1; transition: stroke 200ms ease; }
+.ray.lit, .ray.now { stroke: #fff; }
+.beam { fill: #fff; opacity: 0; } .hand { stroke: #fff; stroke-width: 1.5; opacity: 0; }
+.playing .beam { opacity: 0.08; } .playing .hand { opacity: 0.75; }
+.star, .core { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; will-change: transform; }
+.star { cursor: pointer; }
+.sky .dot { width: 10px; height: 10px; border: 1.5px solid #fff; border-radius: 50%; background: #fff; transition: transform 200ms var(--ease-out), box-shadow 200ms ease, background-color 300ms ease; }
+.star.aloud .dot { background: var(--night); }
+.core .dot { width: 16px; height: 16px; box-shadow: 0 0 34px 8px #ffffff59; }
+.tag { position: absolute; bottom: calc(100% - 6px); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; max-width: 176px; text-align: center; line-height: 1.25; padding: 1px 6px; border-radius: 6px; background: #000000d9; }
+.low .tag { bottom: auto; top: calc(100% - 6px); }
+.num, .row-num { display: none; }
+.tag b { font-weight: 500; font-size: 0.84rem; text-wrap: balance; }
+.tag small { font-size: 0.74rem; color: #b4b4b4; font-variant-numeric: tabular-nums; }
+.tag small:empty { display: none; }
+.core .tag b { font-size: 1.15rem; font-weight: 700; }
+.star:is(.lit, .now, :focus-visible) { z-index: 2; }
+.star:is(.lit, .now) .dot { transform: scale(1.5); box-shadow: 0 0 22px 5px #ffffff80; }
+.star:active .dot { transform: scale(1.15); }
+.star:focus-visible { outline: 2px solid #fff; border-radius: 50%; outline-offset: 0; }
+.star.green { --grade: #4ade80; } .star.yellow { --grade: #ffd84a; } .star.red { --grade: #ff6b5e; }
+.star:is(.green, .yellow, .red) .dot { background: var(--grade); border-color: var(--grade); } .star:is(.green, .yellow, .red) small:last-child { color: var(--grade); }
+.layers { position: absolute; left: 20px; right: 20px; top: 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; pointer-events: none; }
+.switch { display: flex; padding: 4px; border-radius: 999px; background: #262626; pointer-events: auto; }
+.switch label { position: relative; cursor: pointer; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch span { display: block; padding: 7px 16px; border-radius: 999px; font-size: 0.92rem; font-weight: 500; transition: background-color 200ms ease, color 200ms ease; }
+.switch :checked + span { background: #fff; color: #000; }
+.switch :focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+.count { font-size: 0.92rem; color: #d0d0d0; font-variant-numeric: tabular-nums; }
+.legend { position: absolute; left: 24px; bottom: 16px; display: flex; gap: 22px; font-size: 0.85rem; color: #d0d0d0; pointer-events: none; }
+.legend span { display: flex; align-items: center; gap: 8px; } .legend .dot { width: 9px; height: 9px; border: 1.5px solid #fff; border-radius: 50%; background: #fff; } .legend .aloud .dot { background: none; }
+@media (max-width: 760px) {
+  .window, .home .window { height: 480px; margin-inline: calc(10px - var(--side)); }
+  .star .tag { display: none; }
+  .num { display: block; position: absolute; bottom: calc(100% - 8px); font-size: 0.82rem; font-weight: 500; font-variant-numeric: tabular-nums; } .low .num { bottom: auto; top: calc(100% - 8px); }
+  .row-num { display: block; min-width: 1.4em; color: var(--soft); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .layers { left: 14px; right: 14px; top: 14px; }
+}

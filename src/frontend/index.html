@@ -3,14 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="LectureMap превращает запись лекции в карту тем и показывает, чего нет на слайдах.">
   <title>LectureMap</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="graph.css">
+  <link rel="stylesheet" href="lecture.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header class="top"><a class="brand" href="#/">LectureMap</a></header>
+  <a class="skip" href="#view">К содержанию</a>
+  <header class="top">
+    <a class="brand" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 18L4 8M13 18L22 4M13 18l15-2M13 18l8 10M13 18L5 25"></path><circle cx="13" cy="18" r="4"></circle><circle cx="4" cy="8" r="2.5"></circle><circle cx="22" cy="4" r="2.5"></circle><circle cx="28" cy="16" r="2.5"></circle><circle cx="21" cy="28" r="2.5"></circle><circle cx="5" cy="25" r="2.5"></circle></svg>LectureMap</a>
+    <nav aria-label="Разделы"><a href="#/demo">Пример</a><a href="#/upload">Загрузить<span class="more"> лекцию</span></a></nav>
+  </header>
   <main id="view" tabindex="-1"><noscript>Для работы нужен JavaScript.</noscript></main>
 </body>
 </html>

@@ -48,8 +48,15 @@ locals {
       { actions = ["bedrock:InvokeModel"], resources = local.models },
     ]
     merge = [
-      { actions = ["s3:GetObject"], resources = [local.work] },
+      { actions = ["s3:GetObject", "s3:PutObject"], resources = [local.work] },
       { actions = ["bedrock:InvokeModel"], resources = local.models },
+    ]
+    lesson = [
+      { actions = ["s3:GetObject", "s3:PutObject"], resources = [local.work] },
+      { actions = ["bedrock:InvokeModel"], resources = local.models },
+    ]
+    finish = [
+      { actions = ["s3:GetObject"], resources = [local.work] },
       { actions = ["dynamodb:UpdateItem"], resources = [var.table.arn] },
     ]
   }

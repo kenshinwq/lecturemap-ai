@@ -57,12 +57,14 @@ def _slide_status(check, pages):
     if page == 0:
         return {"status": "not_found"}
     words = _norm(quote)
+    # A list of terms, one per line, explains nothing however long it is.
+    longest = max((len(_norm(line).split()) for line in quote.splitlines()), default=0)
     # The slide counts only when the quoted words really are on that page.
     if not 1 <= page <= len(pages) or not words or f" {words} " not in f" {_norm(pages[page - 1])} ":
         return {"status": "unknown"}
-    if len(words.split()) >= MIN_EXPLAINING_WORDS:
-        return {"status": "found", "page": page, "quote": quote}
-    return {"status": "mentioned", "page": page, "quote": quote}
+    if longest >= MIN_EXPLAINING_WORDS:
+        return {"status": "found", "page": page, "quote": " ".join(quote.split())}
+    return {"status": "mentioned", "page": page, "quote": " ".join(quote.split())}
 
 
 def _section_ids(section):
@@ -70,9 +72,24 @@ def _section_ids(section):
     return [str(i) for item in listed for i in (item if isinstance(item, list) else [item])]
 
 
+def fold_repeats(flat, repeats):
+    """Topics the lecturer returns to: the first one stays and gets the other places in the recording."""
+    order = {t["id"]: i for i, t in enumerate(flat)}
+    target = {}
+    for r in _dicts(repeats):
+        later, first = str(r.get("id")), str(r.get("of"))
+        first = target.get(first, first)
+        if later in order and first in order and order[first] < order[later] and later not in target:
+            target = {**target, later: first}
+    # A topic that others were folded into must stay itself.
+    target = {k: target.get(v, v) for k, v in target.items()}
+    return [{**t, "segments": [[o["start"], o["end"]] for o in flat if target.get(o["id"], o["id"]) == t["id"]]}
+            for t in flat if t["id"] not in target]
+
+
 def build_map(flat, plan, checks, pages):
     by_id = {str(c.get("id")): c for c in _dicts(checks)}
-    full = [{**t, "segments": [[t["start"], t["end"]]], "slides": _slide_status(by_id.get(t["id"]), pages)}
+    full = [{**t, "segments": t.get("segments") or [[t["start"], t["end"]]], "slides": _slide_status(by_id.get(t["id"]), pages)}
             for t in flat]
     used, sections = set(), []
     for section in _dicts(plan.get("sections")):

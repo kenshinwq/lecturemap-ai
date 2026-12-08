@@ -170,3 +170,20 @@ def test_llm_errors():
         llm.ask_json("s", "u", client=FakeBedrock(busy(), busy()))
     with pytest.raises(llm.InvalidModelOutput):
         llm.ask_json("s", "u", client=FakeBedrock("nope", "[1]"))
+
+
+def test_extra_closing_brace_is_forgiven():
+    assert llm.parse('{"topics": [{"a": 1}]}}') == {"topics": [{"a": 1}]}
+
+
+def test_list_of_terms_is_not_an_explanation():
+    got = topics.build_map(flat(1), {}, [{"id": "t0", "page": 1, "quote": "AVG\nCOUNT\nMAX\nMIN"}], ["AVG\nCOUNT\nMAX\nMIN"])
+    assert got["sections"][0]["topics"][0]["slides"] == {"status": "mentioned", "page": 1, "quote": "AVG COUNT MAX MIN"}
+
+
+def test_repeats_keep_the_first_topic_and_all_places():
+    got = topics.fold_repeats(flat(4), [{"id": "t2", "of": "t0"}, {"id": "t3", "of": "t2"},
+                                        {"id": "t0", "of": "t1"}, {"id": "t9", "of": "t0"}])
+    assert [t["id"] for t in got] == ["t0", "t1"]
+    assert len(got[0]["segments"]) == 3 and len(got[1]["segments"]) == 1
+    assert len(topics.fold_repeats(flat(2), None)) == 2
