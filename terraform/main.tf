@@ -83,17 +83,25 @@ module "pipeline" {
   chunk_chars     = var.chunk_chars
 }
 
+module "auth" {
+  source = "./modules/auth"
+  name   = local.name
+  region = var.region
+}
+
 module "api" {
-  source           = "./modules/api"
-  name             = local.name
-  region           = var.region
-  package          = data.archive_file.lambda
-  media_bucket     = module.storage.media_bucket
-  table            = module.storage.table
-  network          = module.network
-  model_ids        = var.model_ids
-  allowed_origins  = local.origins
-  access_code_hash = var.access_code_hash
+  source          = "./modules/api"
+  name            = local.name
+  region          = var.region
+  package         = data.archive_file.lambda
+  media_bucket    = module.storage.media_bucket
+  table           = module.storage.table
+  users_table     = module.storage.users_table
+  network         = module.network
+  model_ids       = var.model_ids
+  allowed_origins = local.origins
+  auth            = module.auth
+  daily_lectures  = var.daily_lectures
 }
 
 module "monitoring" {
@@ -107,11 +115,14 @@ module "monitoring" {
   monthly_budget    = var.monthly_budget
 }
 
-# The site learns the API address here, so no file has to be edited by hand.
+# The site learns the API and sign-in addresses here, so no file has to be edited by hand.
 resource "aws_s3_object" "config" {
   bucket        = module.web.bucket
   key           = "config.js"
-  content       = "export const API = ${jsonencode(module.api.endpoint)};\n"
+  content       = <<-JS
+    export const API = ${jsonencode(module.api.endpoint)};
+    export const AUTH = ${jsonencode({ url = module.auth.endpoint, client = module.auth.client_id })};
+  JS
   content_type  = "text/javascript; charset=utf-8"
   cache_control = "no-cache"
 }

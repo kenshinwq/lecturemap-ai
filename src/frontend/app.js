@@ -1,7 +1,10 @@
+import { accountPage } from "./account.js";
 import * as api from "./api.js";
+import * as auth from "./auth.js";
 import { h } from "./dom.js";
 import { home } from "./home.js";
 import { lecture } from "./lecture.js";
+import { mine } from "./mine.js";
 import { waiting } from "./waiting.js";
 
 const view = document.getElementById("view");
@@ -47,15 +50,33 @@ async function open(id, mine, topicId) {
   }
 }
 
+const REASONS = { upload: "Войди, чтобы загрузить лекцию.", l: "Войди, чтобы открыть эту лекцию.", me: "" };
+
+function nav(page) {
+  const link = document.getElementById("account");
+  link.hidden = !auth.ready;
+  link.href = auth.email() ? "#/me" : "#/login";
+  link.textContent = auth.email() ? "Мои лекции" : "Войти";
+  document.querySelectorAll(".top nav a").forEach((a) => {
+    if (a.hash === `#/${page}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+}
+
 async function route() {
-  const mine = ++visit;
+  const now = ++visit;
   const [, page, id, topicId] = location.hash.split("/");
+  if (page === "login" && auth.email()) return location.replace("#/me"); // fires hashchange
   document.title = "LectureMap";
+  nav(page);
   try {
     if (page === "demo") {
       const data = await api.demo();
-      if (visit === mine) showLecture(data, id);
-    } else if (page === "l" && id) await open(id, mine, topicId);
+      if (visit === now) showLecture(data, id);
+    } else if (auth.ready && !auth.email() && (page === "login" || page in REASONS)) show(accountPage(REASONS[page]));
+    else if (page === "me" && auth.ready) {
+      const list = mine();
+      show(list.el, list.leave);
+    } else if (page === "l" && id) await open(id, now, topicId);
     else {
       const start = home();
       show(start.el, start.leave);
@@ -63,11 +84,12 @@ async function route() {
       if (form) return form.scrollIntoView();
     }
   } catch (e) {
-    if (visit === mine) show(message("Лекция не открылась", e.message));
+    if (visit === now) show(message("Лекция не открылась", e.message));
   }
-  if (visit === mine) scrollTo(0, 0);
+  if (visit === now) scrollTo(0, 0);
 }
 
 document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefault(); view.focus(); });
 addEventListener("hashchange", route);
+addEventListener("account", route);
 route();

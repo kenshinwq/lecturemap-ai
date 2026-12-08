@@ -13,25 +13,28 @@ variable "table" { type = object({ name = string, arn = string }) }
 variable "network" { type = object({ subnet_ids = list(string), security_group_id = string }) }
 variable "model_ids" { type = list(string) }
 variable "allowed_origins" { type = list(string) }
-variable "access_code_hash" {
-  type      = string
-  sensitive = true
-}
+variable "users_table" { type = object({ name = string, arn = string }) }
+variable "auth" { type = object({ issuer = string, client_id = string }) }
+variable "daily_lectures" { type = object({ student = number, total = number }) }
 
 locals {
   env = { TABLE_NAME = var.table.name, MEDIA_BUCKET = var.media_bucket.id }
 }
 
 module "lectures" {
-  source      = "../function"
-  name        = "${var.name}-lectures"
-  handler     = "api.handler"
-  package     = var.package
-  timeout     = 15
-  vpc         = var.network
-  environment = merge(local.env, { ACCESS_CODE_HASH = var.access_code_hash })
+  source  = "../function"
+  name    = "${var.name}-lectures"
+  handler = "api.handler"
+  package = var.package
+  timeout = 15
+  vpc     = var.network
+  environment = merge(local.env, {
+    USERS_TABLE = var.users_table.name, STUDENT_LIMIT = var.daily_lectures.student, TOTAL_LIMIT = var.daily_lectures.total
+  })
   statements = [
     { actions = ["dynamodb:PutItem", "dynamodb:GetItem"], resources = [var.table.arn] },
+    { actions = ["dynamodb:Query"], resources = ["${var.table.arn}/index/by-owner", var.users_table.arn] },
+    { actions = ["dynamodb:GetItem", "dynamodb:UpdateItem"], resources = [var.users_table.arn] },
     { actions = ["s3:PutObject"], resources = ["${var.media_bucket.arn}/audio/*", "${var.media_bucket.arn}/slides/*"] },
     { actions = ["s3:GetObject"], resources = ["${var.media_bucket.arn}/audio/*"] },
   ]
@@ -56,8 +59,8 @@ resource "aws_apigatewayv2_api" "this" {
   protocol_type = "HTTP"
   cors_configuration {
     allow_origins = var.allowed_origins
-    allow_methods = ["GET", "POST"]
-    allow_headers = ["content-type", "x-access-code"]
+    allow_methods = ["GET", "POST", "PUT"]
+    allow_headers = ["content-type", "authorization"]
     max_age       = 3600
   }
 }
@@ -70,11 +73,31 @@ resource "aws_apigatewayv2_integration" "this" {
   payload_format_version = "2.0"
 }
 
+# Requests without a valid Cognito token never reach the functions.
+resource "aws_apigatewayv2_authorizer" "cognito" {
+  api_id           = aws_apigatewayv2_api.this.id
+  name             = "cognito"
+  authorizer_type  = "JWT"
+  identity_sources = ["$request.header.Authorization"]
+  jwt_configuration {
+    issuer   = var.auth.issuer
+    audience = [var.auth.client_id]
+  }
+}
+
 resource "aws_apigatewayv2_route" "this" {
-  for_each  = { "POST /lectures" = "lectures", "GET /lectures/{id}" = "lectures", "POST /lectures/{id}/topics/{topic}/answer" = "examiner" }
-  api_id    = aws_apigatewayv2_api.this.id
-  route_key = each.key
-  target    = "integrations/${aws_apigatewayv2_integration.this[each.value].id}"
+  for_each = {
+    "GET /lectures"                             = "lectures"
+    "POST /lectures"                            = "lectures"
+    "GET /lectures/{id}"                        = "lectures"
+    "PUT /lectures/{id}/progress"               = "lectures"
+    "POST /lectures/{id}/topics/{topic}/answer" = "examiner"
+  }
+  api_id             = aws_apigatewayv2_api.this.id
+  route_key          = each.key
+  target             = "integrations/${aws_apigatewayv2_integration.this[each.value].id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
 }
 
 resource "aws_apigatewayv2_stage" "default" {

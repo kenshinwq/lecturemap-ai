@@ -72,6 +72,51 @@ resource "aws_dynamodb_table" "lectures" {
     name = "lecture_id"
     type = "S"
   }
+  attribute {
+    name = "owner_id"
+    type = "S"
+  }
+  attribute {
+    name = "created_at"
+    type = "N"
+  }
+
+  # "My lectures", without the heavy map itself.
+  global_secondary_index {
+    name               = "by-owner"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["title", "status", "topic_count"]
+    key_schema {
+      attribute_name = "owner_id"
+      key_type       = "HASH"
+    }
+    key_schema {
+      attribute_name = "created_at"
+      key_type       = "RANGE"
+    }
+  }
+
+  ttl {
+    attribute_name = "expires_at"
+    enabled        = true
+  }
+}
+
+# One row per student and lecture: topic colours. Also the daily upload counters.
+resource "aws_dynamodb_table" "users" {
+  name         = "${var.name}-users"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "user_id"
+  range_key    = "lecture_id"
+
+  attribute {
+    name = "user_id"
+    type = "S"
+  }
+  attribute {
+    name = "lecture_id"
+    type = "S"
+  }
 
   ttl {
     attribute_name = "expires_at"
@@ -81,3 +126,4 @@ resource "aws_dynamodb_table" "lectures" {
 
 output "media_bucket" { value = { id = aws_s3_bucket.media.id, arn = aws_s3_bucket.media.arn } }
 output "table" { value = { name = aws_dynamodb_table.lectures.name, arn = aws_dynamodb_table.lectures.arn } }
+output "users_table" { value = { name = aws_dynamodb_table.users.name, arn = aws_dynamodb_table.users.arn } }

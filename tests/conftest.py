@@ -1,4 +1,3 @@
-import hashlib
 import os
 import sys
 from pathlib import Path
@@ -8,6 +7,6 @@ os.environ.update({
     "AWS_DEFAULT_REGION": "eu-north-1", "AWS_REGION": "eu-north-1",
     "AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test",
     "TABLE_NAME": "lectures", "MEDIA_BUCKET": "media", "MODEL_IDS": "model-a,model-b",
-    "ACCESS_CODE_HASH": hashlib.sha256(b"secret-code").hexdigest(),
+    "USERS_TABLE": "users", "STUDENT_LIMIT": "5", "TOTAL_LIMIT": "30",
 })
 os.environ.pop("AWS_PROFILE", None)

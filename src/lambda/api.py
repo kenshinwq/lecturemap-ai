@@ -1,12 +1,10 @@
-"""Public API: create a lecture (upload links) and read its state. Runs inside the VPC."""
-import hashlib
-import hmac
-import os
+"""API for signed-in students: lectures and progress. Runs inside the VPC."""
 import time
 import uuid
 
 import aws
-from web import UserError, body, endpoint, lecture_id
+import users
+from web import UserError, body, endpoint
 
 MB = 1024 * 1024
 MAX_AUDIO, MAX_SLIDES = 200 * MB, 20 * MB
@@ -16,13 +14,6 @@ SLIDES = {"application/pdf": "pdf"}
 LECTURE_LANGUAGES = ("kk", "ru", "en")
 OUTPUT_LANGUAGES = ("kk", "ru", "en")
 UPLOAD_SECONDS, PLAY_SECONDS, DAY = 900, 4 * 3600, 86400
-
-
-def check_code(event):
-    given = (event.get("headers") or {}).get("x-access-code", "")
-    digest = hashlib.sha256(given.encode()).hexdigest()
-    if not hmac.compare_digest(digest, os.environ["ACCESS_CODE_HASH"]):
-        raise UserError(403, "Неверный код доступа.")
 
 
 def check_file(info, allowed, limit, name):
@@ -46,11 +37,11 @@ def upload(key, mime, limit):
         Conditions=[{"Content-Type": mime}, ["content-length-range", 1, limit]])
 
 
-def new_item(data, audio_key, lid):
+def new_item(data, audio_key, lid, owner):
     title, now = data.get("title"), int(time.time())
     if not isinstance(title, str) or not 0 < len(title.strip()) <= 120:
         raise UserError(400, "Название: от 1 до 120 символов.")
-    return {"lecture_id": lid, "title": title.strip(), "status": "UPLOADING", "created_at": now,
+    return {"lecture_id": lid, "owner_id": owner, "title": title.strip(), "status": "UPLOADING", "created_at": now,
             "lecture_language": choice(data, "lecture_language", LECTURE_LANGUAGES),
             "output_language": choice(data, "output_language", OUTPUT_LANGUAGES),
             "has_slides": data.get("slides") is not None, "audio_key": audio_key, "attempts": 0,
@@ -58,14 +49,15 @@ def new_item(data, audio_key, lid):
 
 
 def create(event):
-    check_code(event)
+    owner = users.user_id(event)
     data = body(event)
     mime = check_file(data.get("audio"), AUDIO, MAX_AUDIO, "Аудио")
     if data.get("slides") is not None:
         check_file(data["slides"], SLIDES, MAX_SLIDES, "Слайды")
     lid = str(uuid.uuid4())
     audio_key = f"audio/{lid}/lecture.{AUDIO[mime]}"
-    item = new_item(data, audio_key, lid)
+    item = new_item(data, audio_key, lid, owner)
+    users.spend_upload(owner)
     uploads = {"audio": upload(audio_key, mime, MAX_AUDIO)}
     if item["has_slides"]:
         uploads = {**uploads, "slides": upload(f"slides/{lid}/slides.pdf", "application/pdf", MAX_SLIDES)}
@@ -74,9 +66,7 @@ def create(event):
 
 
 def read(event):
-    item = aws.table().get_item(Key={"lecture_id": lecture_id(event)}).get("Item")
-    if not item:
-        raise UserError(404, "Лекция не найдена.")
+    item = users.own_lecture(event)
     data = {"lecture_id": item["lecture_id"], "title": item["title"], "status": item["status"],
             "stage": item.get("stage")}
     if item["status"] != "COMPLETED":
@@ -84,10 +74,23 @@ def read(event):
     url = aws.s3().generate_presigned_url(
         "get_object", Params={"Bucket": aws.bucket(), "Key": item["audio_key"]},
         ExpiresIn=PLAY_SECONDS) if int(item["audio_until"]) > time.time() else None
-    return 200, {**data, "map": aws.unpack(item["result"]), "audio_url": url}
+    return 200, {**data, "map": aws.unpack(item["result"]), "audio_url": url,
+                 "progress": users.progress(users.user_id(event), item["lecture_id"])}
 
 
-ROUTES = {"POST /lectures": create, "GET /lectures/{id}": read}
+def mine(event):
+    return 200, {"lectures": users.lectures(users.user_id(event))}
+
+
+def save(event):
+    colours = users.check_colours(body(event).get("topics"))
+    item = users.own_lecture(event)
+    users.save_progress(users.user_id(event), item, colours)
+    return 200, {"saved": len(colours)}
+
+
+ROUTES = {"GET /lectures": mine, "POST /lectures": create, "GET /lectures/{id}": read,
+          "PUT /lectures/{id}/progress": save}
 
 
 @endpoint

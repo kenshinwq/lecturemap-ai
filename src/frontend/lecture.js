@@ -27,8 +27,7 @@ const legend = () => h("p", { class: "legend" }, h("span", {}, h("i", { class: "
 
 export function lecture(data) {
   const topics = data.map.sections.flatMap((s) => s.topics);
-  const id = data.lecture_id;
-  let progress = store.load(id);
+  let progress = store.load(data);
   let current = null;
   const status = (t) => progress[t.id] || "none";
   const audio = player(data.audio_url, topics, data.map.duration);
@@ -59,7 +58,9 @@ export function lecture(data) {
     repaint();
   }
 
-  function grade(values) { progress = { ...progress, ...values }; store.save(id, progress); refresh(); }
+  const problem = h("p", { class: "note", role: "alert" });
+  const save = store.saver(data, (text) => { problem.textContent = text && `Прогресс пока не сохранён. ${text}`; });
+  function grade(values) { progress = { ...progress, ...values }; save(values, progress); refresh(); }
 
   const base = location.hash.split("/").slice(0, location.hash.startsWith("#/l/") ? 3 : 2).join("/");
   function openDrawer(label, topic) {
@@ -106,7 +107,7 @@ export function lecture(data) {
 
   refresh();
   const view = h("div", { class: "lecture" },
-      h("header", { class: "lecture-top" }, h("div", {}, h("h1", {}, data.title), summary), h("div", { class: "actions" }, examButton, action)),
+      h("header", { class: "lecture-top" }, h("div", {}, h("h1", {}, data.title), summary, problem), h("div", { class: "actions" }, examButton, action)),
       h("div", { class: "window" }, graph.el, data.map.has_slides && slideSwitch(topics, graph), data.map.has_slides && legend()),
       outline.el, data.credit && h("p", { class: "note" }, data.credit), place, drawer);
   return {

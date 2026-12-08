@@ -64,7 +64,7 @@ def test_lesson_step_and_finish(cloud, monkeypatch):  # noqa: F811
     assert finish.handler({"lecture_id": LID, "lessons": [done, {"id": ""}]}, CTX) == {"lessons": 1}
     saved = table.updates[0]["ExpressionAttributeValues"]
     first, second = aws.unpack(saved[":r"])["sections"][0]["topics"]
-    assert saved[":s"] == "COMPLETED"
+    assert saved[":s"] == "COMPLETED" and saved[":n"] == 2
     assert first["parts"] == [{"heading": "H", "text": "T"}] and len(first["quiz"]) == 1
     assert "quiz" not in second
 

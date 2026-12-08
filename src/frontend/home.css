@@ -19,7 +19,7 @@
 .field { display: grid; gap: 6px; min-width: 0; } .field > span { font-weight: 600; font-size: 0.95rem; }
 .field input, .field select, textarea { width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid #8f8c88; border-radius: 10px; background: var(--sheet); transition: border-color 160ms ease; }
 .field input:focus, .field select:focus, textarea:focus { border-color: var(--ink); }
-.pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .fill { position: absolute !important; inset: 0; background: #5c5a57; transform: scaleX(0); transform-origin: left; transition: transform 200ms linear; }
 .status { font-weight: 600; } .status:empty { display: none; }
 @media (hover: hover) and (pointer: fine) { .slot:hover { border-color: var(--ink); } }

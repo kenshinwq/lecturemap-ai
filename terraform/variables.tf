@@ -54,14 +54,10 @@ variable "speech_model" {
   default = "whisper-large-v3"
 }
 
-variable "access_code_hash" {
-  description = "SHA-256 (hex) of the code required to upload a lecture."
-  type        = string
-  sensitive   = true
-  validation {
-    condition     = can(regex("^[0-9a-f]{64}$", var.access_code_hash))
-    error_message = "access_code_hash must be 64 lowercase hex characters."
-  }
+variable "daily_lectures" {
+  description = "Uploads per day: by one student and by everyone. Protects the Bedrock and Groq limits."
+  type        = object({ student = number, total = number })
+  default     = { student = 5, total = 30 }
 }
 
 variable "extra_origins" {

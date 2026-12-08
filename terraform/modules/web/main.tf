@@ -19,7 +19,7 @@ locals {
   files = { for f in setsubtract(fileset(var.source_dir, "**"), ["config.js"]) : f => "${var.source_dir}/${f}" }
   csp = join("; ", [
     "default-src 'self'", "style-src 'self' https://fonts.googleapis.com", "font-src https://fonts.gstatic.com",
-    "connect-src 'self' https://*.execute-api.${var.region}.amazonaws.com https://*.s3.${var.region}.amazonaws.com",
+    "connect-src 'self' https://*.execute-api.${var.region}.amazonaws.com https://cognito-idp.${var.region}.amazonaws.com https://*.s3.${var.region}.amazonaws.com",
     "media-src 'self' https://*.s3.${var.region}.amazonaws.com", "img-src 'self' data:",
     "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'",
   ])
