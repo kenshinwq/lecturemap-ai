@@ -1,4 +1,5 @@
 import * as api from "./api.js";
+import * as auth from "./auth.js";
 import { h, icon } from "./dom.js";
 
 const TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", pdf: "application/pdf" };
@@ -50,7 +51,7 @@ async function send(form, report) {
   const { lecture_id: id, uploads } = await api.create({
     title: data.get("title"), lecture_language: data.get("from"), output_language: data.get("to"),
     audio: describe(audio), slides: withSlides ? describe(slides) : null,
-  }, data.get("code"));
+  });
   // Slides go first: the arrival of the audio starts processing.
   if (withSlides) await api.upload(uploads.slides, slides, (p) => report("Загружаем слайды", p));
   await api.upload(uploads.audio, audio, (p) => report("Загружаем запись", p));
@@ -87,8 +88,7 @@ function uploadForm() {
     }),
     slot({ name: "slides", title: "Слайды, если есть", hint: "PDF до 20 МБ", mark: "page", types: ["pdf"], limit: 20 })),
   field("Название", title),
-  h("div", { class: "pair" }, field("Язык лекции", select("from")), field("Язык объяснений", select("to")),
-    field("Код доступа", h("input", { name: "code", type: "password", required: true, autocomplete: "off" }))),
+  h("div", { class: "pair" }, field("Язык лекции", select("from")), field("Язык объяснений", select("to"))),
   button, status);
   return form;
 }
@@ -97,5 +97,6 @@ export function uploadSection() {
   return h("section", { class: "start", id: "upload" },
     h("div", {}, h("h2", {}, "Загрузи лекцию"),
       h("p", {}, "Два часа записи разбираются примерно за пять минут. Со слайдами увидишь, чего на них не хватает.")),
-    api.ready ? uploadForm() : h("p", { class: "note" }, "Загрузка работает на сайте в AWS. Здесь можно открыть пример."));
+    auth.email() ? uploadForm() : api.ready ? h("div", { class: "start-account" }, h("p", {}, "Нужен бесплатный аккаунт: лекции и прогресс сохранятся в нём."), h("a", { class: "button", href: "#/upload" }, "Войти и загрузить"))
+      : h("p", { class: "note" }, "Загрузка работает на сайте в AWS. Здесь можно открыть пример."));
 }

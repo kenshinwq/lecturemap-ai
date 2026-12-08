@@ -18,8 +18,11 @@ LID = "f47ac10b-58cc-4372-a567-0e02b2c3d479"
 
 
 class Table:
-    def __init__(self, item=None, deny=False):
-        self.item, self.deny, self.puts, self.updates = item, deny, [], []
+    def __init__(self, item=None, deny=False, rows=()):
+        self.item, self.deny, self.rows, self.puts, self.updates = item, deny, list(rows), [], []
+
+    def query(self, **kw):
+        return {"Items": self.rows}
 
     def put_item(self, Item, **kw):
         self.puts.append(Item)
@@ -52,16 +55,19 @@ class S3:
 
 @pytest.fixture
 def cloud(monkeypatch):
-    def setup(table=None, s3=None):
+    def setup(table=None, s3=None, users=None):
         t, s = table or Table(), s3 or S3()
+        u = users or Table()
+        monkeypatch.setattr(aws, "users", lambda: u)
         monkeypatch.setattr(aws, "table", lambda: t)
         monkeypatch.setattr(aws, "s3", lambda: s)
         return t, s
     return setup
 
 
-def event(route, body=None, code="secret-code", **params):
-    return {"routeKey": route, "headers": {"x-access-code": code}, "pathParameters": params,
+def event(route, body=None, user="me", **params):
+    claims = {"authorizer": {"jwt": {"claims": {"sub": user}}}} if user else {}
+    return {"routeKey": route, "requestContext": claims, "pathParameters": params,
             "body": json.dumps(body) if body is not None else None}
 
 
@@ -83,12 +89,6 @@ def test_create_returns_two_limited_uploads(cloud):
     assert d["uploads"]["audio"]["fields"]["key"] == f"audio/{d['lecture_id']}/lecture.mp3"
     assert ["content-length-range", 1, api.MAX_AUDIO] in d["uploads"]["audio"]["_"]["Conditions"]
     assert table.puts[0]["status"] == "UPLOADING" and table.puts[0]["has_slides"]
-
-
-@pytest.mark.parametrize("code", ["", "wrong", "пароль"])
-def test_create_needs_access_code(cloud, code):
-    cloud()
-    assert call(event("POST /lectures", GOOD, code=code))[0] == 403
 
 
 @pytest.mark.parametrize("patch", [

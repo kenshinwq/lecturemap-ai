@@ -16,11 +16,9 @@ terraform -chdir=terraform/bootstrap init
 terraform -chdir=terraform/bootstrap apply
 $bucket = terraform -chdir=terraform/bootstrap output -raw state_bucket
 ```
-Секреты, файл не попадает в Git. Придумай длинный код доступа:
+Почта для тревог, файл не попадает в Git:
 ```powershell
-$code = "ПРИДУМАЙ-ДЛИННЫЙ-КОД"
-$hash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($code)) | ForEach-Object { $_.ToString("x2") })
-"access_code_hash = `"$hash`"`nalert_email = `"ПОЧТА`"" | Out-File terraform/secrets.auto.tfvars -Encoding ascii
+"alert_email = `"ПОЧТА`"" | Out-File terraform/secrets.auto.tfvars -Encoding ascii
 ```
 Ключ Groq: создай его на https://console.groq.com/keys. Затем в AWS открой Systems Manager → Parameter Store → Create parameter, имя `/lecturemap/dev/groq-api-key`, тип **SecureString**, и вставь ключ в Value.
 
@@ -60,7 +58,7 @@ terraform -chdir=terraform output site_url
 | Шаг `Recognize` долго повторяется | Исчерпан часовой лимит Groq, обработка продолжится сама |
 | Статус `FAILED` | Step Functions → последний запуск → красный шаг |
 | Ошибка CORS | Адрес сайта должен быть в `extra_origins` |
-| «Неверный код доступа» | Пересчитать hash и выполнить apply |
+| Не приходит код на почту | Проверить спам. Cognito отправляет до 50 писем в день |
 | Нет `build/lambda` | Запустить `scripts/build.py` |
 
 ## Удаление

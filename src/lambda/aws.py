@@ -14,6 +14,11 @@ def table():
 
 
 @lru_cache(maxsize=1)
+def users():
+    return boto3.resource("dynamodb").Table(os.environ["USERS_TABLE"])
+
+
+@lru_cache(maxsize=1)
 def s3():
     # The regional endpoint keeps presigned links valid for buckets outside us-east-1.
     region = os.environ["AWS_REGION"]

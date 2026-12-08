@@ -4,7 +4,7 @@
 
 **Сайт:** https://d1j7bmp05knsyy.cloudfront.net ([пример лекции](https://d1j7bmp05knsyy.cloudfront.net/#/demo))
 
-**Стек:** AWS (CloudFront, S3, API Gateway, Lambda, Step Functions, EventBridge, DynamoDB, Bedrock/Qwen3, VPC, IAM, CloudWatch), Whisper (Groq), Terraform, Python 3.12, JavaScript без фреймворков.
+**Стек:** AWS (CloudFront, S3, API Gateway, Cognito, Lambda, Step Functions, EventBridge, DynamoDB, Bedrock/Qwen3, VPC, IAM, CloudWatch), Whisper (Groq), Terraform, Python 3.12, JavaScript без фреймворков.
 
 - [Архитектура](docs/architecture.md)
 - [Развёртывание и эксплуатация](docs/setup-guide.md)

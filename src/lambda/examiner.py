@@ -8,6 +8,7 @@ from botocore.exceptions import ClientError
 import aws
 import grading
 import llm
+import users
 from web import UserError, body, endpoint, lecture_id
 
 log = logging.getLogger()
@@ -52,8 +53,8 @@ def handler(event):
     answer = body(event).get("answer")
     if not isinstance(answer, str) or not 0 < len(answer.strip()) <= MAX_ANSWER:
         raise UserError(400, f"Ответ: от 1 до {MAX_ANSWER} символов.")
-    item = aws.table().get_item(Key={"lecture_id": lid}).get("Item")
-    if not item or item["status"] != "COMPLETED":
+    item = users.own_lecture(event)
+    if item["status"] != "COMPLETED":
         raise UserError(404, "Лекция не найдена.")
     topic = find_topic(item, event["pathParameters"].get("topic"))
     spend_attempt(lid)
