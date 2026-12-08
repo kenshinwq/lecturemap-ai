@@ -1,4 +1,5 @@
 """AWS clients and small S3 helpers. Clients are created once per Lambda container."""
+import gzip
 import json
 import os
 from functools import lru_cache
@@ -18,6 +19,17 @@ def s3():
     region = os.environ["AWS_REGION"]
     return boto3.client("s3", region_name=region, endpoint_url=f"https://s3.{region}.amazonaws.com",
                         config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
+
+
+def pack(value):
+    """A DynamoDB item holds 400 KB, so the lecture map is stored compressed."""
+    return gzip.compress(json.dumps(value, ensure_ascii=False).encode())
+
+
+def unpack(stored):
+    if isinstance(stored, str):  # lectures saved before compression
+        return json.loads(stored)
+    return json.loads(gzip.decompress(getattr(stored, "value", stored)))
 
 
 def bucket():

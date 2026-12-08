@@ -1,25 +1,29 @@
-import { clock, h } from "./dom.js";
+import { h, icon, plural } from "./dom.js";
 import { lesson } from "./lesson.js";
-import { drawMap } from "./map.js";
+import { createGraph } from "./graph.js";
+import { createOutline } from "./outline.js";
+import { player, spoken } from "./player.js";
+import { examItems, examResult, runQuiz } from "./quiz.js";
 import * as store from "./store.js";
 
-export const LABELS = { green: "понято", yellow: "понято частично", red: "пробел", none: "не проверено" };
+const EXAM_QUESTIONS = 10;
+const topicsWord = (n) => `${n} ${plural(n, "тема", "темы", "тем")}`;
 
-const plural = (n, one, few, many) => {
-  const [d, dd] = [n % 10, n % 100];
-  return d === 1 && dd !== 11 ? one : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many;
-};
-
-function player(url) {
-  if (!url) return { el: h("p", { class: "note" }, "Аудио хранится 7 дней и уже удалено. Карта и уроки остались."), play: null };
-  let stopAt = Infinity;
-  const el = h("audio", { controls: true, preload: "metadata", src: url });
-  el.addEventListener("timeupdate", () => { if (el.currentTime >= stopAt) { stopAt = Infinity; el.pause(); } });
-  // A manual seek means the student wants to listen freely.
-  el.addEventListener("seeking", () => { if (el.currentTime > stopAt) stopAt = Infinity; });
-  const play = ([start, end]) => { stopAt = end; el.currentTime = start; el.play().catch(() => {}); };
-  return { el, play };
+function slideSwitch(topics, graph) {
+  const printed = topics.length - topics.filter(spoken).length;
+  const text = h("p", { class: "count", role: "status" });
+  const options = [["all", "Вся лекция"], ["slides", "Только слайды"]].map(([value, label]) =>
+    h("label", {}, h("input", { type: "radio", name: "layer", value, checked: value === "all", onchange: () => set(value) }), h("span", {}, label)));
+  function set(value) {
+    graph.slidesOnly(value === "slides");
+    text.textContent = value === "slides" ? `Слайды объясняют ${printed} из ${topics.length}`
+      : `${topicsWord(topics.length)}, из них ${topics.length - printed} объяснили только вслух`;
+  }
+  set("all");
+  return h("div", { class: "layers" }, h("div", { class: "switch", role: "radiogroup", "aria-label": "Слой карты" }, options), text);
 }
+
+const legend = () => h("p", { class: "legend" }, h("span", {}, h("i", { class: "dot" }), "есть на слайдах"), h("span", { class: "aloud" }, h("i", { class: "dot" }), "только вслух"));
 
 export function lecture(data) {
   const topics = data.map.sections.flatMap((s) => s.topics);
@@ -27,58 +31,87 @@ export function lecture(data) {
   let progress = store.load(id);
   let current = null;
   const status = (t) => progress[t.id] || "none";
-  const audio = player(data.audio_url);
+  const audio = player(data.audio_url, topics, data.map.duration);
+  const graph = createGraph(data, select);
+  const outline = createOutline(data, select, graph.light);
+  audio.follow(graph.listen);
+  const repaint = () => { graph.update(status); outline.update(status); };
   const summary = h("p", { class: "summary", role: "status" });
-  const action = h("button", { class: "button", type: "button", onclick: () => select(nextTopic()) });
-  const strip = h("div", { class: "strip" });
-  const map = h("div", { class: "map" });
-  const sheet = h("aside", { class: "sheet", "aria-label": "Урок", tabindex: "-1" });
+  const place = h("div", {}, audio.el); // the player moves into the lesson while it is open
+  const action = h("button", { class: "button", type: "button", onclick: () => select(gaps()[0] || fresh()[0]) });
+  const examButton = topics.some((t) => t.quiz?.length) && h("button", { class: "button quiet", type: "button", onclick: exam }, "Тест по лекции");
+  const body = h("div", { class: "drawer-body" });
+  const close = h("button", { type: "button", class: "close", "aria-label": "Закрыть", onclick: () => drawer.close() }, icon("cross"));
+  const drawer = h("dialog", { class: "drawer", "aria-label": "Урок" }, close, body);
 
   const gaps = () => topics.filter((t) => ["red", "yellow"].includes(status(t)));
   const fresh = () => topics.filter((t) => status(t) === "none");
-  const nextTopic = () => {
-    const queue = gaps().length ? gaps() : fresh();
-    return queue.find((t) => topics.indexOf(t) > topics.indexOf(current)) || queue[0] || null;
-  };
+  function nextTopic() {
+    const others = [gaps(), fresh()].map((list) => list.filter((t) => t !== current)).find((list) => list.length) || [];
+    return others.find((t) => topics.indexOf(t) > topics.indexOf(current)) || others[0] || (current && status(current) !== "green" ? current : null);
+  }
 
   function refresh() {
     const done = topics.filter((t) => status(t) === "green").length;
-    const hidden = topics.filter((t) => ["not_found", "mentioned"].includes(t.slides.status)).length;
-    summary.textContent = `Понято ${done} из ${topics.length}.` +
-      (data.map.has_slides ? ` ${hidden} ${plural(hidden, "тему", "темы", "тем")} слайды не объясняют.` : "");
+    summary.textContent = fresh().length < topics.length ? `Понято ${done} из ${topics.length}` : "Нажми на тему, чтобы открыть урок";
     action.textContent = gaps().length ? `Закрыть пробелы: ${gaps().length}` : fresh().length ? "Проверить себя" : "Все темы понятны";
-    action.disabled = !nextTopic();
-    strip.replaceChildren(...topics.flatMap((t) => t.segments.map(([from, to]) => {
-      const b = h("button", {
-        type: "button", class: `slot ${status(t)}`, title: `${clock(from)} ${t.title}`,
-        "aria-label": `${t.title}, ${clock(from)}`, onclick: () => select(t),
-      });
-      b.style.left = `${(from / data.map.duration) * 100}%`;
-      b.style.width = `${Math.max(0.6, ((to - from) / data.map.duration) * 100)}%`;
-      return b;
-    })));
-    drawMap(map, data, status, current, select);
+    action.disabled = !gaps().length && !fresh().length;
+    repaint();
+  }
+
+  function grade(values) { progress = { ...progress, ...values }; store.save(id, progress); refresh(); }
+
+  const base = location.hash.split("/").slice(0, location.hash.startsWith("#/l/") ? 3 : 2).join("/");
+  function openDrawer(label, topic) {
+    history.replaceState(null, "", topic ? `${base}/${topic.id}` : base);
+    drawer.setAttribute("aria-label", label);
+    if (audio.play) drawer.append(audio.el);
+    drawer.scrollTop = 0;
+    if (!drawer.open) drawer.showModal();
+  }
+
+  // A wrong answer shows a gap. One right answer does not yet prove the topic is understood.
+  function exam() {
+    current = null;
+    audio.watch(null);
+    body.replaceChildren(runQuiz(examItems(topics, EXAM_QUESTIONS), {
+      named: true,
+      result(answers) {
+        grade(Object.fromEntries(answers.filter((a) => !a.right).map(({ topic }) => [topic.id, status(topic) === "green" ? "yellow" : "red"])));
+        return examResult(answers, { onTopic: select, onAgain: exam, onClose: () => drawer.close() });
+      },
+    }));
+    openDrawer("Тест по лекции");
   }
 
   function select(topic) {
     if (!topic) return;
     current = topic;
-    sheet.replaceChildren(lesson({
-      lecture: data, topic, play: audio.play,
-      onGrade: (value) => { progress = { ...progress, [topic.id]: value }; store.save(id, progress); refresh(); },
-      onNext: () => select(nextTopic()), hasNext: () => Boolean(nextTopic()),
+    audio.watch(null);
+    body.replaceChildren(lesson({
+      lecture: data, topic, audio,
+      onGrade: (value) => grade({ [topic.id]: value }),
+      onNext: () => select(nextTopic()), hasNext: () => Boolean(nextTopic()) && nextTopic() !== topic, onClose: () => drawer.close(),
     }));
-    refresh();
-    sheet.focus({ preventScroll: true });
-    if (matchMedia("(max-width: 900px)").matches) sheet.scrollIntoView();
+    openDrawer(`Урок: ${topic.title}`, topic);
   }
 
-  sheet.append(h("p", { class: "hint" }, "Выбери тему на карте, чтобы открыть урок."));
+  drawer.addEventListener("close", () => {
+    audio.watch(null);
+    place.append(audio.el);
+    if (view.isConnected && location.hash.startsWith(base)) history.replaceState(null, "", base);
+    if (current) graph.focus(current);
+  });
+  drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.close(); });
+
   refresh();
-  return h("div", { class: "lecture" },
-    h("div", { class: "board" },
-      h("h1", {}, data.title), summary, h("div", { class: "actions" }, action),
-      h("div", { class: "tape" }, strip, h("div", { class: "ends" }, h("span", {}, clock(0)), h("span", {}, clock(data.map.duration)))),
-      audio.el, map, data.credit && h("p", { class: "note" }, data.credit)),
-    sheet);
+  const view = h("div", { class: "lecture" },
+      h("header", { class: "lecture-top" }, h("div", {}, h("h1", {}, data.title), summary), h("div", { class: "actions" }, examButton, action)),
+      h("div", { class: "window" }, graph.el, data.map.has_slides && slideSwitch(topics, graph), data.map.has_slides && legend()),
+      outline.el, data.credit && h("p", { class: "note" }, data.credit), place, drawer);
+  return {
+    leave() { audio.stop(); graph.stop(); },
+    open(topicId) { select(topics.find((t) => t.id === topicId)); },
+    el: view,
+  };
 }

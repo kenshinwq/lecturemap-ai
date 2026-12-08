@@ -17,11 +17,29 @@ locals {
     IntervalSeconds = 15, BackoffRate = 2, MaxAttempts = 8, MaxDelaySeconds = 900, JitterStrategy = "FULL"
   }], local.retry)
 
+  # Tells the site which step is running. A failure here must not stop the lecture.
+  stages = { SpeechStage = ["speech", "RecognizeSpeech"], TopicsStage = ["topics", "AnalyzeChunks"], MergeStage = ["merge", "Merge"], LessonsStage = ["lessons", "WriteLessons"] }
+  stage_states = { for name, s in local.stages : name => {
+    Type     = "Task"
+    Resource = "arn:aws:states:::dynamodb:updateItem"
+    Parameters = {
+      TableName                 = var.table.name
+      Key                       = local.key
+      UpdateExpression          = "SET #g = :g"
+      ConditionExpression       = "attribute_exists(lecture_id)"
+      ExpressionAttributeNames  = { "#g" = "stage" }
+      ExpressionAttributeValues = { ":g" = { S = s[0] } }
+    }
+    ResultPath = null
+    Catch      = [{ ErrorEquals = ["States.ALL"], ResultPath = null, Next = s[1] }]
+    Next       = s[1]
+  } }
+
   definition = {
-    Comment        = "Lecture audio -> parallel speech recognition -> parallel analysis -> map"
+    Comment        = "Lecture audio -> parallel speech recognition -> parallel analysis -> map -> parallel lessons"
     StartAt        = "ReadEvent"
     TimeoutSeconds = 7200
-    States = {
+    States = merge(local.stage_states, {
       ReadEvent = {
         Type = "Pass"
         Parameters = {
@@ -73,7 +91,7 @@ locals {
         ResultPath     = "$.split"
         Retry          = local.retry
         Catch          = local.fail
-        Next           = "RecognizeSpeech"
+        Next           = "SpeechStage"
       }
 
       RecognizeSpeech = {
@@ -114,7 +132,7 @@ locals {
         ResultPath     = "$.prepared"
         Retry          = local.retry
         Catch          = local.fail
-        Next           = "AnalyzeChunks"
+        Next           = "TopicsStage"
       }
 
       AnalyzeChunks = {
@@ -137,7 +155,7 @@ locals {
         }
         ResultPath = null
         Catch      = local.fail
-        Next       = "Merge"
+        Next       = "MergeStage"
       }
 
       Merge = {
@@ -150,6 +168,46 @@ locals {
             "output_language.$" = "$.item.output_language"
             "chunk_count.$"     = "$.prepared.count"
           }
+        }
+        ResultSelector = { "jobs.$" = "$.Payload.jobs" }
+        ResultPath     = "$.merged"
+        Retry          = local.retry
+        Catch          = local.fail
+        Next           = "LessonsStage"
+      }
+
+      # One bad lesson must not lose the lecture: its topic keeps the short explanation.
+      WriteLessons = {
+        Type           = "Map"
+        ItemsPath      = "$.merged.jobs"
+        MaxConcurrency = var.max_concurrency * 2 # short texts, so the Bedrock quota allows more
+        ItemProcessor = {
+          ProcessorConfig = { Mode = "INLINE" }
+          StartAt         = "Lesson"
+          States = {
+            Lesson = {
+              Type           = "Task"
+              Resource       = "arn:aws:states:::lambda:invoke"
+              Parameters     = { FunctionName = module.step["lesson"].arn, "Payload.$" = "$" }
+              ResultSelector = { "id.$" = "$.Payload.id" }
+              Retry          = local.retry
+              Catch          = [{ ErrorEquals = ["States.ALL"], Next = "NoLesson" }]
+              End            = true
+            }
+            NoLesson = { Type = "Pass", Result = { id = "" }, End = true }
+          }
+        }
+        ResultPath = "$.lessons"
+        Catch      = local.fail
+        Next       = "Finish"
+      }
+
+      Finish = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::lambda:invoke"
+        Parameters = {
+          FunctionName = module.step["finish"].arn
+          Payload      = { "lecture_id.$" = "$.lecture_id", "lessons.$" = "$.lessons" }
         }
         Retry = local.retry
         Catch = local.fail
@@ -170,7 +228,7 @@ locals {
         Next = "Failed"
       }
       Failed = { Type = "Fail", Error = "LectureFailed", Cause = "See the execution history" }
-    }
+    })
   }
 }
 

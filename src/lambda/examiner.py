@@ -39,7 +39,7 @@ def spend_attempt(lid):
 
 
 def find_topic(item, wanted):
-    sections = json.loads(item["result"])["sections"]
+    sections = aws.unpack(item["result"])["sections"]
     topic = next((t for s in sections for t in s["topics"] if t["id"] == wanted), None)
     if not topic:
         raise UserError(404, "Тема не найдена.")

@@ -124,7 +124,8 @@ def test_get_completed(cloud):
 def test_get_other_states(cloud):
     cloud(Table({**DONE, "audio_until": 1}))
     assert call(event("GET /lectures/{id}", id=LID))[1]["data"]["audio_url"] is None
-    cloud(Table({**DONE, "status": "PROCESSING"}))
+    cloud(Table({**DONE, "status": "PROCESSING", "stage": "speech"}))
+    assert call(event("GET /lectures/{id}", id=LID))[1]["data"]["stage"] == "speech"
     assert "map" not in call(event("GET /lectures/{id}", id=LID))[1]["data"]
     cloud(Table())
     assert call(event("GET /lectures/{id}", id=LID))[0] == 404
@@ -174,7 +175,7 @@ def test_pipeline_end_to_end(cloud, monkeypatch):
     s3 = S3({f"work/{LID}/speech-0.json": json.dumps(segments[:3]).encode(),
              f"work/{LID}/speech-1.json": json.dumps(segments[3:]).encode(),
              f"slides/{LID}/slides.pdf": b"broken pdf"})
-    table, _ = cloud(Table({"lecture_id": LID, "has_slides": True}), s3)
+    cloud(Table({"lecture_id": LID, "has_slides": True}), s3)
     base = {"lecture_id": LID, "output_language": "ru"}
     chunks = prepare.handler({**base, "part_count": 2}, CTX)["chunks"]
     assert chunks == [{**base, "index": 0}]
@@ -184,10 +185,9 @@ def test_pipeline_end_to_end(cloud, monkeypatch):
     assert [analyze.handler(c, CTX) for c in chunks] == [{"topics": 1}]
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {
         "title": "Лекция", "sections": [{"title": "S", "topics": ["t0"]}]})
-    assert merge.handler({**base, "chunk_count": 1}, CTX) == {"topics": 1}
-    saved = table.updates[0]["ExpressionAttributeValues"]
-    got = json.loads(saved[":r"])
-    assert saved[":s"] == "COMPLETED" and got["duration"] == 29
+    assert merge.handler({**base, "chunk_count": 1}, CTX)["jobs"] == [{**base, "topic_id": "t0"}]
+    got = json.loads(s3.files[f"work/{LID}/map.json"])
+    assert got["duration"] == 29
     assert got["sections"][0]["topics"][0]["start"] == 5
 
 

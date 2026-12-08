@@ -1,7 +1,6 @@
 """Public API: create a lecture (upload links) and read its state. Runs inside the VPC."""
 import hashlib
 import hmac
-import json
 import os
 import time
 import uuid
@@ -78,13 +77,14 @@ def read(event):
     item = aws.table().get_item(Key={"lecture_id": lecture_id(event)}).get("Item")
     if not item:
         raise UserError(404, "Лекция не найдена.")
-    data = {"lecture_id": item["lecture_id"], "title": item["title"], "status": item["status"]}
+    data = {"lecture_id": item["lecture_id"], "title": item["title"], "status": item["status"],
+            "stage": item.get("stage")}
     if item["status"] != "COMPLETED":
         return 200, data
     url = aws.s3().generate_presigned_url(
         "get_object", Params={"Bucket": aws.bucket(), "Key": item["audio_key"]},
         ExpiresIn=PLAY_SECONDS) if int(item["audio_until"]) > time.time() else None
-    return 200, {**data, "map": json.loads(item["result"]), "audio_url": url}
+    return 200, {**data, "map": aws.unpack(item["result"]), "audio_url": url}
 
 
 ROUTES = {"POST /lectures": create, "GET /lectures/{id}": read}

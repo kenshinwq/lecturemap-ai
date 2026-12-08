@@ -1,13 +1,34 @@
 import * as api from "./api.js";
-import { clock, h } from "./dom.js";
+import { clock, h, icon } from "./dom.js";
+import { runQuiz, score, scoreText } from "./quiz.js";
 
-const RESULT = { green: "Тема понята", yellow: "Понято частично", red: "Здесь пробел" };
-const block = (title, text) => text && h("section", {}, h("h3", {}, title), h("p", {}, text));
+const RESULT = { green: "Понято", yellow: "Понято частично", red: "Здесь пробел" };
 
 function slideNote({ status, page, quote }) {
-  if (status === "mentioned") return h("p", { class: "spoken" }, `На слайде ${page} только «${quote}», объяснение прозвучало в лекции`);
-  if (status === "not_found") return h("p", { class: "spoken" }, "Не найдено на слайдах, прозвучало только в лекции");
-  return status === "found" ? h("p", { class: "note" }, quote ? `Есть на слайде ${page}: «${quote.slice(0, 160)}»` : `Есть на слайде ${page}`) : null;
+  if (status === "mentioned") return h("p", { class: "source spoken" }, icon("voice"), h("span", {}, `На слайде ${page} только «${quote}». Объяснили вслух`));
+  if (status === "not_found") return h("p", { class: "source spoken" }, icon("voice"), h("span", {}, "На слайдах этого нет. Сказали только вслух"));
+  if (status !== "found") return null;
+  return h("p", { class: "source" }, icon("page"), h("span", {}, quote ? `Слайд ${page}: «${quote.slice(0, 160)}»` : `Слайд ${page}`));
+}
+
+function listenButtons(topic, audio) {
+  if (!audio.play) return null;
+  const buttons = topic.segments.map((segment) => {
+    const face = h("span", { class: "face" });
+    const bar = h("span", { class: "fill" });
+    const text = h("span", {}, "");
+    const el = h("button", { type: "button", class: "button quiet listen", onclick: () => audio.play(segment) }, bar, face, text);
+    return { el, segment, face, bar, text, playing: null };
+  });
+  audio.watch(({ playing, part, done }) => buttons.forEach((b) => {
+    const on = playing && part === b.segment;
+    b.bar.style.transform = `scaleX(${part === b.segment ? done : 0})`;
+    if (b.playing === on) return;
+    b.playing = on;
+    b.face.replaceChildren(icon(on ? "pause" : "play"));
+    b.text.textContent = on ? "Пауза" : `Послушать с ${clock(b.segment[0])}`;
+  }));
+  return h("div", { class: "actions" }, buttons.map((b) => b.el));
 }
 
 // Used in the demo and whenever the AI is unavailable.
@@ -26,51 +47,99 @@ function selfCheck(topic, onDone, reason) {
     }, "Оценить ответ"));
 }
 
-export function lesson({ lecture, topic, play, onGrade, onNext, hasNext }) {
+function verdictPoints(points) {
+  let delay = 180;
+  let gap = 110;
+  return h("ul", { class: "points" }, points.map((p) => {
+    const li = h("li", { class: p.covered ? "yes" : "no" }, icon(p.covered ? "check" : "cross"),
+      h("span", {}, h("span", { class: "sr" }, p.covered ? "Есть: " : "Упущено: "), p.text));
+    li.style.animationDelay = `${delay}ms`;
+    delay += gap;
+    gap = Math.max(40, gap - 25); // a wave, not a metronome
+    return li;
+  }));
+}
+
+export function lesson({ lecture, topic, audio, onGrade, onNext, hasNext, onClose }) {
   const root = h("article", { class: "lesson" });
-  const heading = () => h("h2", {}, topic.title);
-  const listen = () => play && h("div", { class: "actions" }, topic.segments.map((s) =>
-    h("button", { type: "button", class: "button quiet", onclick: () => play(s) }, `Послушать с ${clock(s[0])}`)));
+  const heading = () => h("h2", { tabindex: "-1" }, topic.title);
+  const show = (...nodes) => {
+    root.replaceChildren(...nodes.flat().filter(Boolean));
+    if (root.isConnected) { root.querySelector("h2").focus({ preventScroll: true }); root.closest("dialog")?.scrollTo(0, 0); }
+  };
+  const listen = () => listenButtons(topic, audio);
 
   function read() {
-    root.replaceChildren(heading(), slideNote(topic.slides) ?? "", listen() ?? "",
-      ...[block("Простыми словами", topic.explanation), block("Пример", topic.example), block("Частая ошибка", topic.common_mistake)].filter(Boolean),
-      h("button", { type: "button", class: "button", onclick: check }, "Объяснить своими словами"));
+    show(heading(), slideNote(topic.slides), listen(),
+      !topic.parts && h("p", { class: "explain" }, topic.explanation),
+      topic.parts?.map((p) => h("section", { class: "part" }, p.heading && h("h3", {}, p.heading), h("p", {}, p.text))),
+      !topic.parts && topic.example && h("section", { class: "example" }, h("h3", {}, "Пример из лекции"), h("p", {}, topic.example)),
+      topic.common_mistake && h("section", { class: "mistake" }, h("h3", {}, "Не перепутай"), h("p", {}, topic.common_mistake)),
+      h("div", { class: "foot actions" },
+        topic.quiz?.length && h("button", { type: "button", class: "button", onclick: test }, "Пройти тест"),
+        h("button", { type: "button", class: topic.quiz?.length ? "button quiet" : "button", onclick: check }, "Объяснить своими словами")));
   }
 
   function result(grade) {
     onGrade(grade.status);
-    root.replaceChildren(heading(), h("p", { class: `verdict ${grade.status}`, role: "status" }, RESULT[grade.status]),
-      grade.feedback ? h("p", {}, grade.feedback) : "",
-      h("ul", { class: "points" }, grade.points.map((p) => h("li", { class: p.covered ? "yes" : "no" },
-        h("b", {}, p.covered ? "Есть: " : "Упущено: "), p.text))),
-      grade.status === "green" ? "" : listen() ?? "",
-      h("div", { class: "actions" },
-        grade.status !== "green" && h("button", { type: "button", class: "button", onclick: read }, "Повторить тему"),
-        hasNext() && h("button", { type: "button", class: grade.status === "green" ? "button" : "button quiet", onclick: onNext }, "Следующая тема")));
+    const again = h("button", { type: "button", class: "button", onclick: read }, "Повторить тему");
+    const toMap = h("button", { type: "button", class: "button quiet", onclick: onClose }, "К карте");
+    const next = hasNext() && h("button", { type: "button", class: grade.status === "green" ? "button" : "button quiet", onclick: onNext }, "Следующая тема");
+    show(heading(), h("p", { class: `verdict ${grade.status}`, role: "status" }, h("span", {}, RESULT[grade.status])),
+      grade.feedback && h("p", { class: "feedback" }, grade.feedback), verdictPoints(grade.points),
+      grade.status !== "green" && listen(),
+      h("div", { class: "foot actions" }, grade.status !== "green" && again, next, toMap));
+  }
+
+  function test() {
+    audio.watch(null);
+    root.replaceChildren(runQuiz(topic.quiz.map((quiz) => ({ topic, quiz })), {
+      result(answers) {
+        const n = score(answers);
+        const level = n === answers.length ? "green" : n ? "yellow" : "red";
+        onGrade(level);
+        const explain = h("button", { type: "button", class: "button", onclick: check }, "Объяснить своими словами");
+        const again = h("button", { type: "button", class: "button", onclick: read }, "Повторить тему");
+        const next = hasNext() && h("button", { type: "button", class: "button quiet", onclick: onNext }, "Следующая тема");
+        return h("div", { class: "lesson" }, heading(),
+          h("p", { class: `verdict ${level}`, role: "status" }, h("span", {}, RESULT[level])),
+          h("p", { class: "feedback" }, scoreText(n, answers.length)),
+          h("div", { class: "foot actions" }, level === "green" ? explain : again, next, h("button", { type: "button", class: "button quiet", onclick: onClose }, "К карте")));
+      },
+    }));
+    root.querySelector("h2").focus({ preventScroll: true });
+    root.closest("dialog")?.scrollTo(0, 0);
   }
 
   function check() {
-    const text = h("textarea", { rows: 6, maxlength: "1500", required: true, "aria-label": "Твоё объяснение" });
+    const text = h("textarea", { rows: 7, maxlength: "1500", oninput: () => { hint.textContent = ""; }, "aria-label": "Твоё объяснение" });
+    const hint = h("p", { class: "status", role: "alert" });
     const submit = h("button", { type: "submit", class: "button" }, "Проверить ответ");
+    const back = h("button", { type: "button", class: "button quiet", onclick: read }, "Назад к уроку");
+    const actions = h("div", { class: "actions" }, submit, back);
     const form = h("form", {
       onsubmit: async (e) => {
         e.preventDefault();
-        if (!text.value.trim()) return text.focus();
+        if (!text.value.trim()) { hint.textContent = "Напиши хотя бы одно предложение"; return text.focus(); }
         if (lecture.demo) return selfMode("В примере нет AI-проверки, сверь ответ сам.");
-        submit.disabled = true;
-        submit.textContent = "Проверяем";
-        try { result(await api.answer(lecture.lecture_id, topic.id, text.value)); }
-        catch (error) { selfMode(error.message); }
+        submit.disabled = back.disabled = text.readOnly = true;
+        submit.textContent = "Читаю ответ";
+        form.classList.add("reading");
+        let grade;
+        try { grade = await api.answer(lecture.lecture_id, topic.id, text.value); }
+        catch (error) { return selfMode(error.message); }
+        result(grade);
       },
-    }, h("p", {}, "Представь, что объясняешь другу, который пропустил лекцию. Хватит двух-трёх предложений."),
-    text, h("div", { class: "actions" }, submit, h("button", { type: "button", class: "button quiet", onclick: read }, "Вернуться к объяснению")));
+    }, h("p", { class: "explain" }, "Объясни другу, который пропустил лекцию. Хватит двух-трёх предложений."),
+    h("div", { class: "paper" }, text), hint, actions);
     const selfMode = (reason) => {
+      form.classList.remove("reading");
       text.readOnly = true;
-      form.querySelector(".actions").remove();
+      actions.remove();
       form.append(selfCheck(topic, result, reason));
     };
-    root.replaceChildren(heading(), form);
+    audio.watch(null);
+    show(heading(), form);
     text.focus();
   }
 
