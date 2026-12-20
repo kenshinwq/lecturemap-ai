@@ -49,11 +49,11 @@ export function schedule(course, perDay, skip = 0) {
 export const first = (courses) => [...courses].filter((c) => c.topics.length)
   .sort((a, b) => Number(!a.date) - Number(!b.date) || a.exam - b.exam || (b.lectures.at(-1)?.created_at || 0) - (a.lectures.at(-1)?.created_at || 0))[0];
 
-const why = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
+const word = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 export const percent = (x) => `${Math.round(x * 100)}%`;
 
 export function reason(topic, at) {
-  const held = topic.holds ? `, на ней держится ${why(topic.holds, "тема", "темы", "тем")}` : "";
+  const held = topic.holds ? `, на этой теме ${word(topic.holds, "держится", "держатся", "держится")} ${topic.holds} ${word(topic.holds, "тема", "темы", "тем")}` : "";
   return topic.state ? `Помнишь на ${percent(recall(topic.state, at))}${held}` : `Ещё не проверял${held}`;
 }
 

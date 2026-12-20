@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { colour, count, expected, fromBank, outcome, passChance, stage } from "../../src/frontend/knowledge.js";
+import { colour, count, expected, fromBank, outcome, passChance, queue, stage } from "../../src/frontend/knowledge.js";
 
 const quiz = (at, right, total) => ({ at, kind: "quiz", right, total });
 const text = (at, right, total) => ({ at, kind: "text", right, total });
@@ -71,4 +71,10 @@ test("the forecast of a mock exam is between guessing and knowing", () => {
   const wide = expected([known, { state: null }], 0);
   const narrow = expected(Array.from({ length: 20 }, (_, i) => (i % 2 ? known : { state: null })), 0);
   assert.ok(narrow.high - narrow.low < wide.high - wide.low && narrow.low < narrow.mean && narrow.mean < narrow.high);
+});
+
+test("failed topics go before passed ones that wait for the second proof", () => {
+  const history = { a: [quiz(1, 5, 5)], b: [quiz(1, 3, 5)], c: [quiz(1, 0, 2)], d: [], e: [text(1, 3, 3)] };
+  const { gaps, fresh, confirm } = queue(Object.keys(history), (t) => colour(history[t]), (t) => history[t]);
+  assert.deepEqual([gaps, fresh, confirm], [["c", "b"], ["d"], ["a"]]);
 });

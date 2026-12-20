@@ -6,6 +6,7 @@ import { spoken } from "./player.js";
 const NS = "http://www.w3.org/2000/svg";
 const LABELS = { green: "подтверждено", yellow: "не закреплено", red: "пробел" };
 const STAGGER_MS = 420;
+const HIDDEN = 0.05;
 const BEAM = 0.2; // radians of trail behind the radar hand
 const svgEl = (name, cls) => { const el = document.createElementNS(NS, name); el.setAttribute("class", cls); return el; };
 
@@ -25,7 +26,7 @@ export function createGraph(data, onSelect) {
   const stars = topics.map((topic, i) => {
     const aloud = map.has_slides && spoken(topic);
     const state = h("small", {});
-    const tag = h("span", { class: "tag" }, h("b", {}, topic.title), h("small", {}, clock(topic.segments[0][0])), state);
+    const tag = h("span", { class: "tag" }, h("b", {}, topic.title), h("span", { class: "when" }, h("small", {}, clock(topic.segments[0][0])), state));
     const button = h("button", { type: "button", class: aloud ? "star aloud" : "star", "aria-label": topic.title, onclick: () => onSelect(topic) }, tag, h("i", { class: "dot" }), h("span", { class: "num", "aria-hidden": "true" }, String(i + 1)));
     const ray = svgEl("line", aloud ? "ray aloud" : "ray");
     svg.append(ray);
@@ -82,6 +83,7 @@ export function createGraph(data, onSelect) {
       const y = cy + s.y * s.reach + Math.cos(time / 3100 + i * 2.3) * sway - look.y * s.depth * 10;
       s.button.style.transform = `translate(${x}px, ${y}px)`;
       s.button.style.opacity = s.reach;
+      s.button.style.visibility = s.goal || s.reach > HIDDEN ? "" : "hidden"; // no ghosts behind the centre
       Object.entries({ x1: cx, y1: cy, x2: x, y2: y }).forEach(([k, v]) => s.ray.setAttribute(k, v));
       s.ray.style.opacity = s.reach;
     });

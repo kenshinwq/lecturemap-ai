@@ -51,7 +51,8 @@ locals {
     examiner = { model_timeout = 12, statements = [] }
     ask      = { model_timeout = 12, statements = [{ actions = ["s3:GetObject"], resources = ["${var.media_bucket.arn}/transcript/*"] }] }
     links    = { model_timeout = 12, statements = [{ actions = ["dynamodb:UpdateItem"], resources = [var.users_table.arn] }] }
-    oral = { model_timeout = 8, statements = [
+    # Speech 10 s and two models 7 s each leave 5 s for the start of the function and the database.
+    oral = { model_timeout = 7, statements = [
       { actions = ["ssm:GetParameter"], resources = ["arn:aws:ssm:${var.region}:${var.account_id}:parameter${var.speech_key}"] },
     ] }
   }

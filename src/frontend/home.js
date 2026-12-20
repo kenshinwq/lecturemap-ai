@@ -80,11 +80,11 @@ function map(course) {
     const spot = drawn.svg.querySelector(".node.main")?.getBoundingClientRect();
     if (spot) box.scrollLeft = spot.right - box.getBoundingClientRect().left - width + 24; // a phone sees the topic, the chain leads left
   }
-  const resize = new ResizeObserver(() => {
+  const resize = new ResizeObserver(() => requestAnimationFrame(() => {
     if (!box.clientWidth || box.clientWidth === width) return;
     width = box.clientWidth;
     if (seen) draw(false);
-  });
+  }));
   resize.observe(box);
   return { stop: () => resize.disconnect(), play() { seen = true; if (width) draw(true); }, picture, el: h("section", { class: "tell" },
     h("div", { class: "tell-top" }, h("h2", {}, "Весь предмет на одной карте"), h("p", {}, "Не понимаешь JOIN? Карта покажет, что он держится на ключах из второй лекции. Нажми на любую тему.")), picture) };

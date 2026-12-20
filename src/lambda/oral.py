@@ -40,7 +40,7 @@ def heard(data):
         if mime not in AUDIO or not 0 < len(audio) <= MAX_AUDIO:
             raise UserError(400, "Запись не подходит. Отвечай не дольше двух минут.")
         try:
-            segments = speech.recognise(audio, None, f"answer.{AUDIO[mime]}", mime, timeout=12)
+            segments = speech.recognise(audio, None, f"answer.{AUDIO[mime]}", mime, timeout=10)
         except speech.SpeechRejected:
             raise UserError(400, "Запись не распознана. Попробуй ещё раз.") from None
         except speech.SpeechUnavailable:

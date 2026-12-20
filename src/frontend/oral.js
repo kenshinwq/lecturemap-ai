@@ -41,7 +41,7 @@ export function oral(course, { example }) {
     } else topic = draw(course.topics, course.now, topic);
     const spoken = canRecord();
     show(about(), title(`Расскажи про тему «${topic.title}»`), star.el,
-      side(example ? "Отвечай вслух. В примере нет AI: в конце сверишь ответ сам, запись никуда не отправится." : "Отвечай вслух, хватит минуты. Потом будет один уточняющий вопрос."),
+      side(example ? "Билеты примера взяты из лекции по SQL. Отвечай вслух: в примере нет AI, в конце сверишь ответ сам, запись никуда не отправится." : "Отвечай вслух, хватит минуты. Потом будет один уточняющий вопрос."),
       h("div", { class: "actions" }, spoken && button("Отвечать вслух", () => listen(`Расскажи про тему «${topic.title}»`)), button("Ответить текстом", () => write(`Расскажи про тему «${topic.title}»`), spoken), button("Другой билет", ticket, true)));
   }
 

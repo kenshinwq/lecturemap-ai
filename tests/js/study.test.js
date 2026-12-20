@@ -24,7 +24,7 @@ test("a past or missing exam gives a plan for two weeks", () => {
 test("topics know what they hold and how well they are remembered", () => {
   const key = course.topics.find((t) => t.title === "Первичный ключ");
   assert.equal(key.holds, 5);
-  assert.match(reason(key, course.now), /^Помнишь на \d+%, на ней держится 5 тем$/);
+  assert.match(reason(key, course.now), /^Помнишь на \d+%, на этой теме держится 5 тем$/);
   assert.equal(level(course.topics.find((t) => t.title === "Гонки"), course.now), "none");
   assert.ok(pace.enough);
 });

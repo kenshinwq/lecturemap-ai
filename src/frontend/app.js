@@ -82,7 +82,7 @@ async function route() {
       show(entry.el, entry.leave);
     }
     else if (page in STUDY) {
-      const screen = studyPage(STUDY[page], id === "example", page === "session");
+      const screen = studyPage(STUDY[page], id === "example", { all: page === "session", fixed: page === "exam" });
       show(screen.el, screen.leave);
     } else if (page === "me" && auth.ready) {
       const list = mine();

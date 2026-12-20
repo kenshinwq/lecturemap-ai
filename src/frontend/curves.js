@@ -94,7 +94,7 @@ export function curves(course, { wait = false } = {}) {
     svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
     box.replaceChildren(svg);
   }
-  const resize = new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; draw(); } });
+  const resize = new ResizeObserver(() => requestAnimationFrame(() => { if (box.clientWidth !== width) { width = box.clientWidth; draw(); } }));
   resize.observe(box);
   return { el, update(next) { state = next; draw(); }, play() { box.className = "curves draws"; }, stop() { resize.disconnect(); } };
 }

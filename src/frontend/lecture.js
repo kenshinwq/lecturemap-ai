@@ -5,7 +5,7 @@ import { createGraph } from "./graph.js";
 import { legend, slideSwitch } from "./layers.js";
 import { createOutline } from "./outline.js";
 import { player } from "./player.js";
-import { colour } from "./knowledge.js";
+import { colour, queue } from "./knowledge.js";
 import { MS_PER_DAY } from "./memory.js";
 import { examItems, examResult, listOf, reviewsOf, runQuiz } from "./quiz.js";
 import * as store from "./store.js";
@@ -25,24 +25,27 @@ export function lecture(data) {
   const repaint = () => { graph.update(status); outline.update(status); };
   const summary = h("p", { class: "summary", role: "status" });
   const place = h("div", {}, audio.el); // the player moves into the lesson while it is open
-  const action = h("button", { class: "button", type: "button", onclick: () => select(gaps()[0] || fresh()[0]) });
+  const action = h("button", { class: "button", type: "button", onclick: () => { const { gaps, fresh, confirm } = work(); select([...gaps, ...fresh, ...confirm][0]); } });
   const examButton = topics.some((t) => t.quiz?.length) && h("button", { class: "button quiet", type: "button", onclick: exam }, "Тест по лекции");
   const body = h("div", { class: "drawer-body" });
   const close = h("button", { type: "button", class: "close", "aria-label": "Закрыть", onclick: () => drawer.close() }, icon("cross"));
   const drawer = h("dialog", { class: "drawer", "aria-label": "Урок" }, close, body);
 
-  const gaps = () => topics.filter((t) => ["red", "yellow"].includes(status(t)));
-  const fresh = () => topics.filter((t) => status(t) === "none");
+  const work = () => queue(topics, status, historyOf);
   function nextTopic() {
-    const others = [gaps(), fresh()].map((list) => list.filter((t) => t !== current)).find((list) => list.length) || [];
-    return others.find((t) => topics.indexOf(t) > topics.indexOf(current)) || others[0] || (current && status(current) !== "green" ? current : null);
+    const { gaps, fresh, confirm } = work();
+    const others = [gaps, fresh, confirm].map((list) => list.filter((t) => t !== current)).find((list) => list.length) || [];
+    // Topics that were never checked go on from this place in the lecture, gaps start with the worst.
+    const onward = others[0] && status(others[0]) === "none" && others.find((t) => topics.indexOf(t) > topics.indexOf(current));
+    return onward || others[0] || (current && status(current) !== "green" ? current : null);
   }
 
   function refresh() {
+    const { gaps, fresh, confirm } = work();
     const done = topics.filter((t) => status(t) === "green").length;
-    summary.textContent = fresh().length < topics.length ? `Подтверждено ${done} из ${topics.length}` : "Нажми на тему, чтобы открыть урок";
-    action.textContent = gaps().length ? `Закрыть пробелы: ${gaps().length}` : fresh().length ? "Проверить себя" : "Все темы подтверждены";
-    action.disabled = !gaps().length && !fresh().length;
+    summary.textContent = fresh.length < topics.length ? `Подтверждено ${done} из ${topics.length}` : "Нажми на тему, чтобы открыть урок";
+    action.textContent = gaps.length ? `Закрыть пробелы: ${gaps.length}` : fresh.length ? "Проверить себя" : confirm.length ? `Подтвердить темы: ${confirm.length}` : "Все темы подтверждены";
+    action.disabled = !gaps.length && !fresh.length && !confirm.length;
     repaint();
   }
 

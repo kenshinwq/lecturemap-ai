@@ -113,15 +113,16 @@ export function courseMap(course, { example, reload }) {
     const topic = course.topics.find((t) => t.id === id);
     const needs = map.show(id);
     const weak = needs.map((t) => ({ t, p: recall(t.state, course.now) })).filter(({ p }) => p < 0.7).sort((a, b) => a.p - b.p)[0]?.t;
-    const holds = topic.holds ? ` На ней самой держится ещё ${topic.holds} ${plural(topic.holds, "тема", "темы", "тем")}.` : "";
-    const text = weak ? `«${topic.title}» опирается на «${weak.title}» из лекции ${weak.lecture.n}. ${weak.state ? `Её ты помнишь на ${percent(recall(weak.state, course.now))}` : "Её ты ещё не проверял"}, начни с неё.`
+    const holds = topic.holds ? ` На ней самой ${plural(topic.holds, "держится", "держатся", "держится")} ещё ${topic.holds} ${plural(topic.holds, "тема", "темы", "тем")}.` : "";
+    const text = weak ? `«${topic.title}» опирается на «${weak.title}» из лекции ${weak.lecture.n}. ${weak.state ? `Эту тему ты помнишь на ${percent(recall(weak.state, course.now))}` : "Её ты ещё не проверял"}, начни с неё.`
       : needs.length ? `Всё, на чём держится «${topic.title}», ты помнишь.${holds}` : `«${topic.title}» можно учить сразу, она ни на что не опирается.${holds}`;
     const target = weak || topic;
     advice.replaceChildren(h("p", {}, text), h("a", { class: "button white", href: lessonLink(target, example) }, `Открыть «${target.title}»`));
   }
 
   let fresh = true;
-  const resize = new ResizeObserver(() => {
+  // Drawing changes the height of the page, so it waits for the next frame: the observer must not trigger itself.
+  const resize = new ResizeObserver(() => requestAnimationFrame(() => {
     const width = box.clientWidth;
     if (!width || width === shown) return;
     shown = width;
@@ -130,7 +131,7 @@ export function courseMap(course, { example, reload }) {
     fresh = false;
     box.replaceChildren(map.svg);
     pick(picked);
-  });
+  }));
   resize.observe(box);
 
   // Links are found once for every lecture, in the order of the course.

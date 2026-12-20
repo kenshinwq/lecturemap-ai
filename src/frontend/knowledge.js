@@ -70,6 +70,16 @@ export function colour(reviews) {
   return now === "gap" && last.right * 2 < last.total ? "red" : "yellow";
 }
 
+/**
+ * What to do next in a lecture: real gaps (the worst first), then topics never checked,
+ * then passed ones that only wait for the second proof. `status` and `historyOf` describe one topic.
+ */
+export function queue(topics, status, historyOf) {
+  const waits = (t) => status(t) === "yellow" && stage(historyOf(t)) === "passed";
+  const only = (colour) => topics.filter((t) => status(t) === colour && !waits(t));
+  return { gaps: [...only("red"), ...only("yellow")], fresh: only("none"), confirm: topics.filter(waits) };
+}
+
 export const STAGES = ["proven", "passed", "gap", "new"];
 /** How many topics are at each stage. Topics with too few answers are counted with the gaps: they need work. */
 export function count(topics) {

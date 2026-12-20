@@ -49,12 +49,15 @@ const mistake = (example) => ({ topic, quiz, chosen }) => h("li", {}, h("h3", {}
   quiz.why && h("p", { class: "note" }, quiz.why), h("a", { href: example ? `#/demo/${topic.topicId}` : lessonLink(topic, false) }, `Открыть урок «${topic.title}»`));
 
 /** Returns the page of the exam. Throws when the questions cannot be loaded. */
-export async function mock(course, { example, onClose }) {
+export async function mock(course, { example, onClose, onExit }) {
   const items = examItems(await gather(course, example), QUESTIONS);
   if (!items.length) throw new Error("В лекциях этого предмета пока нет вопросов.");
   const forecast = expected(items.map((i) => i.topic), course.now);
 
+  const exit = h("button", { type: "button", class: "link", onclick: onExit }, "Выйти без результата");
+
   function result(answers) {
+    exit.remove();
     const right = score(answers);
     const wrong = answers.filter((a) => !a.right);
     const status = h("p", { class: "status", role: "status" });
@@ -66,5 +69,5 @@ export async function mock(course, { example, onClose }) {
       h("div", { class: "actions" }, h("button", { type: "button", class: "button", onclick: onClose }, "К сессии")),
       wrong.length > 0 && h("section", { class: "mistakes" }, h("h2", {}, `${wrong.length} ${plural(wrong.length, "ошибка", "ошибки", "ошибок")}`), h("ol", {}, wrong.map(mistake(example)))));
   }
-  return h("div", { class: "mock-room" }, runQuiz(listOf(items), { named: false, silent: true, result }));
+  return h("div", { class: "mock-room" }, exit, runQuiz(listOf(items), { named: false, silent: true, result }));
 }

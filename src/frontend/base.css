@@ -23,7 +23,7 @@ main:focus { outline: none; }
 .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .icon-play { fill: currentColor; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px var(--side); }
-.top nav { position: relative; display: flex; gap: 28px; font-weight: 500; }
+.top nav { position: relative; display: flex; gap: clamp(14px, 2vw, 28px); font-weight: 500; }
 .top nav a { text-decoration: none; padding: 6px 0; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; text-decoration: none; }
 .brand svg { width: 28px; height: 28px; }
@@ -63,7 +63,8 @@ body:has(.dock) .bottom { margin-bottom: 72px; } .room .bottom { border-color: #
 .now .dot { border-color: var(--ink); border-right-color: transparent; animation: turn 800ms linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
 @media (max-width: 860px) { .waiting { grid-template-columns: minmax(0, 1fr); } .waiting .window { height: 320px; } .waiting .voice { width: 260px; } }
-@media (max-width: 560px) { .top nav { flex-basis: 100%; justify-content: space-between; gap: 6px; font-size: 0.88rem; } .top nav a[href="#/demo"] { display: none; } .brand { font-size: 1.1rem; gap: 7px; } .top { flex-wrap: wrap; gap: 2px 16px; padding-block: 14px; } }
+@media (max-width: 720px) { .top { flex-wrap: wrap; gap: 2px 16px; padding-block: 14px; } .top nav { flex-basis: 100%; justify-content: space-between; } }
+@media (max-width: 560px) { .top nav { gap: 6px; font-size: 0.88rem; } .top nav a[href="#/demo"] { display: none; } .brand { font-size: 1.1rem; gap: 7px; } }
 html.calm { /* set by motion.js: the system setting or the student's own choice */
   scroll-behavior: auto;
   *, *::before, *::after { transition-property: opacity, color, background-color, border-color !important; }

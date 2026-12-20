@@ -50,15 +50,16 @@ function growth(topics, now) {
         h("tbody", {}, all.map((d) => h("tr", {}, h("th", { scope: "row" }, dayName(d.at)), h("td", {}, String(d.proven)), h("td", {}, String(d.passed)))))))));
 }
 
-function mocks(rows, start) {
+function mocks(rows, start, example) {
   return h("section", { class: "mocks" },
     h("div", { class: "growth-text" }, h("h2", {}, "Проверь прогноз пробным экзаменом"),
-      h("p", {}, "Двадцать вопросов по всем лекциям предмета, подсказок нет до самого конца. Потом сайт сравнит результат со своим прогнозом, и станет видно, можно ли ему верить.")),
-    h("ul", { class: "list" }, rows.map(({ course }) => {
+      h("p", {}, "Двадцать вопросов по всем лекциям предмета, подсказок нет до самого конца. Потом сайт сравнит результат со своим прогнозом, и станет видно, можно ли ему верить."),
+      example && h("p", { class: "note" }, "В примере вопросы есть только по предмету «Базы данных», они взяты из лекции по SQL.")),
+    h("ul", { class: "list" }, rows.map(({ course }, i) => {
       const last = course.mocks.at(-1);
       return h("li", { class: "mock-row" }, h("b", {}, course.title),
         h("span", {}, last ? `${dayName(last.at)}: верно ${percent(last.right / last.total)}, прогноз был ${last.forecast}%` : "Ещё не проходил"),
-        h("button", { type: "button", class: "button quiet", onclick: () => start(course) }, last ? "Пройти ещё раз" : "Начать"));
+        (!example || i === 0) && h("button", { type: "button", class: "button quiet", onclick: () => start(course) }, last ? "Пройти ещё раз" : "Начать"));
     })));
 }
 
@@ -80,13 +81,13 @@ export function session(courses, page) {
       h("div", { class: "window session" }, h("ul", {}, rows.map((row) => subject(row, page)))),
       h("div", { class: "star-key" }, h("p", { class: "key" }, Object.entries(NAMES).map(([name, text]) => h("span", { class: name }, h("i", {}), text))),
         h("p", { class: "note" }, `Готовность это доля тем, которую ты вспомнишь. Прогноз верен, если повторять по плану, ${busy} в день${rows.length > 1 ? " по всем предметам вместе" : ""}. `, h("a", { href: `#/memory${suffix(page)}` }, "Как это посчитано"))),
-      growth(topics, courses[0].now), mocks(rows, begin));
+      growth(topics, courses[0].now), mocks(rows, begin, page.example));
   }
   async function begin(course) {
     root.replaceChildren(h("p", { class: "status", role: "status" }, "Собираю вопросы"));
     scrollTo(0, 0);
     let node;
-    try { node = await mock(course, { ...page, onClose: page.example ? overview : page.reload }); }
+    try { node = await mock(course, { ...page, onClose: page.example ? overview : page.reload, onExit: overview }); }
     catch (e) { node = h("div", {}, h("p", { class: "status" }, e.message), h("button", { type: "button", class: "button quiet", onclick: overview }, "Назад")); }
     if (!gone) { root.replaceChildren(node); node.querySelector("h2")?.focus({ preventScroll: true }); }
   }

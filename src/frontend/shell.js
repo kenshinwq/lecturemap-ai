@@ -20,8 +20,8 @@ const empty = () => h("section", { class: "message" }, h("h1", {}, "Здесь �
   h("p", {}, "Загрузи лекцию, и сайт посчитает, какие темы и когда повторять."),
   h("div", { class: "actions" }, h("a", { class: "button", href: "#/upload" }, "Загрузить лекцию"), h("a", { class: "button quiet", href: `${location.hash.split("/").slice(0, 2).join("/")}/example` }, "Посмотреть пример")));
 
-/** draw(course, {example, reload}) returns {el, leave?}. With `all` it gets every subject at once. */
-export function studyPage(draw, wantExample, all = false) {
+/** draw(course, {example, reload}) returns {el, leave?}. With `all` it gets every subject at once, with `fixed` the example has one. */
+export function studyPage(draw, wantExample, { all = false, fixed = false } = {}) {
   const example = wantExample || !auth.email();
   const root = h("div", { class: "page" }, h("div", { class: "skeleton", role: "status" }, h("span", { class: "sr" }, "Считаем план"), h("i", {}), h("i", {})));
   let gone = false;
@@ -33,7 +33,8 @@ export function studyPage(draw, wantExample, all = false) {
     const { courses, pace } = build(data);
     const usable = courses.filter((c) => c.topics.length);
     if (!usable.length) { root.replaceChildren(empty()); return; }
-    render(usable, usable.find((c) => c.title === kept(CHOICE)) || first(usable), pace);
+    if (example && fixed) render([usable[0]], usable[0], pace); // its questions come from one lecture
+    else render(usable, usable.find((c) => c.title === kept(CHOICE)) || first(usable), pace);
   }
 
   function render(courses, course, pace) {
