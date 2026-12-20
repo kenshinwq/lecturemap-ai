@@ -2,7 +2,7 @@
 import { clock, h } from "./dom.js";
 import { spoken } from "./player.js";
 
-const LABELS = { green: "понято", yellow: "частично", red: "пробел", none: "" };
+const LABELS = { green: "подтверждено", yellow: "не закреплено", red: "пробел", none: "" };
 
 export function createOutline(data, onSelect, onHover) {
   const rows = new Map();

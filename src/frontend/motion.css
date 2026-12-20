@@ -1,0 +1,45 @@
+/* All entrances in one place. Keyframes have only "from": when they end, the normal styles are in charge again.
+   Only opacity, transform and clip-path move. Frequent actions (menus, sliders, steppers) have no entrance. */
+@keyframes appear { from { opacity: 0; } }
+@keyframes lift { from { opacity: 0; transform: translateY(0.32em); } }
+@keyframes settle { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes sweep { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px -20px -20px 0); } }
+@keyframes extend { from { transform: scaleX(0); } }
+@keyframes extend-down { from { transform: scaleY(0); } }
+@keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+main > * { animation: appear 200ms ease; }
+
+/* The first screen: what the slides say, then what the exam asks, then the map that proves it */
+.hero h1 span { animation: lift 700ms var(--ease-out) backwards; } .hero h1 span:nth-child(2) { animation-delay: 320ms; }
+.hero > p { animation: appear 500ms ease 560ms backwards; } .hero .actions { animation: appear 500ms ease 640ms backwards; }
+.home > .window { animation: settle 700ms var(--ease-out) 480ms backwards; }
+
+/* Today: the path to the exam is drawn day by day, the exam comes last */
+.arrives .dots i { animation: pop 320ms var(--ease-out) var(--wave) backwards; } .arrives .tick { transform-origin: left; animation: extend 120ms linear var(--wave) backwards; } .arrives .end .dots { animation: pop 420ms var(--ease-out) var(--wave) backwards; }
+
+/* The course map grows out of the lectures */
+.draws .ray { stroke-dasharray: 1; animation: trace 620ms var(--ease-out) both; } .draws .spine, .draws .hub { animation: appear 400ms ease backwards; }
+.draws .node { animation: appear 320ms ease backwards; } .draws .link-line { animation: appear 500ms ease 620ms backwards; } .draws.focus .link-line.on { animation: draw 700ms var(--ease-in-out) 620ms both; }
+
+/* The curves run from the past to the exam, then the numbers appear at their ends */
+.curves.held .series { clip-path: inset(-20px 100% -20px 0); } .curves.held .end { opacity: 0; }
+.curves.draws .series { animation: sweep 1300ms var(--ease-in-out); } .curves.draws .end { animation: appear 300ms ease 1150ms backwards; }
+
+.meter i { transform-origin: left; animation: extend 700ms var(--ease-out) backwards; } .trial tr:nth-child(2) i { animation-delay: 80ms; } .trial tr:nth-child(3) i { animation-delay: 140ms; } .held .meter i { animation: none; transform: scaleX(0); }
+
+.tell:not(.seen) .steps li::before { transform: scaleX(0); } .tell:not(.seen) .steps li::after { opacity: 0; }
+.seen .steps li::before { animation: extend 260ms linear backwards; } .seen .steps li::after { animation: pop 280ms var(--ease-out) backwards; }
+.seen .steps li:nth-child(2)::before { animation-delay: 260ms; } .seen .steps li:nth-child(3)::before { animation-delay: 520ms; } .seen .steps li:nth-child(2)::after { animation-delay: 240ms; } .seen .steps li:nth-child(3)::after { animation-delay: 500ms; } .seen .steps li:nth-child(4)::after { animation-delay: 760ms; }
+
+/* The exam room: the question first, then what to do with it. The star never blinks. */
+.oral > :not(.voice) { animation: settle 360ms var(--ease-out) backwards; } .oral > .actions { animation-delay: 90ms; }
+.marks li { animation: settle 360ms var(--ease-out) 160ms backwards; } .marks li:nth-child(2) { animation-delay: 240ms; } .marks li:nth-child(n+3) { animation-delay: 300ms; }
+
+@media (max-width: 900px) { .tell:not(.seen) .steps li::before { transform: scaleY(0); } .seen .steps li::before { animation-name: extend-down; } }
+html.calm {
+  .hero h1 span, .home > .window, .arrives :is(.dots i, .end .dots), .oral > :not(.voice), .marks li, .seen .steps li::after { animation-name: appear; }
+  .arrives .tick, .draws .ray, .meter i, .curves.draws .series, .draws.focus .link-line.on, .seen .steps li::before, .skeleton i { animation: none; }
+  .tell:not(.seen) .steps li::before, .held .meter i { transform: none; } .curves.held .series { clip-path: none; }
+}

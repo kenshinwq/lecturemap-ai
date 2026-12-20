@@ -27,4 +27,5 @@ def verdict(key_points, answer, reply):
     covered = [not reply["manipulation"] and _is_from(q, answer) for q in quotes]
     status = "green" if all(covered) else "yellow" if any(covered) else "red"
     return {"status": status, "feedback": str(reply.get("feedback", ""))[:600],
-            "points": [{"text": p, "covered": c} for p, c in zip(key_points, covered)]}
+            "points": [{"text": p, "covered": c, "quote": q if c else ""}
+                       for p, c, q in zip(key_points, covered, quotes)]}

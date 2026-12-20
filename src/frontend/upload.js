@@ -49,7 +49,7 @@ async function send(form, report) {
   const withSlides = slides.size > 0;
   report("Готовим загрузку", 0);
   const { lecture_id: id, uploads } = await api.create({
-    title: data.get("title"), lecture_language: data.get("from"), output_language: data.get("to"),
+    title: data.get("title"), course: data.get("course").trim() || null, lecture_language: data.get("from"), output_language: data.get("to"),
     audio: describe(audio), slides: withSlides ? describe(slides) : null,
   });
   // Slides go first: the arrival of the audio starts processing.
@@ -64,6 +64,10 @@ function uploadForm() {
   const text = h("span", {}, "Разобрать лекцию");
   const button = h("button", { class: "button wide", type: "submit" }, fill, text);
   const title = h("input", { name: "title", required: true, maxlength: "120", autocomplete: "off" });
+  const course = h("input", { name: "course", maxlength: "80", autocomplete: "off", list: "subjects", placeholder: "Например, Базы данных" });
+  const known = h("datalist", { id: "subjects" });
+  api.mine().then(({ lectures }) => known.append(...[...new Set(lectures.map((l) => l.course).filter(Boolean))].map((value) => h("option", { value }))))
+    .catch((e) => console.warn("The subjects did not load", e)); // the field works without the hints
   const report = (what, part) => {
     text.textContent = part ? `${what}: ${Math.round(part * 100)}%` : what;
     fill.style.transform = `scaleX(${part})`;
@@ -88,14 +92,16 @@ function uploadForm() {
     }),
     slot({ name: "slides", title: "Слайды, если есть", hint: "PDF до 20 МБ", mark: "page", types: ["pdf"], limit: 20 })),
   field("Название", title),
+  field("Предмет", course), known,
   h("div", { class: "pair" }, field("Язык лекции", select("from")), field("Язык объяснений", select("to"))),
-  button, status);
+  button, status,
+  h("p", { class: "note" }, "Речь распознаёт внешний сервис Groq. Запись удалим через 30 дней, карту и ответы через 180. ", h("a", { href: "#/data" }, "Подробнее о данных")));
   return form;
 }
 
-export function uploadSection() {
+export function uploadSection(heading = "h2") {
   return h("section", { class: "start", id: "upload" },
-    h("div", {}, h("h2", {}, "Загрузи лекцию"),
+    h("div", {}, h(heading, {}, "Загрузи лекцию"),
       h("p", {}, "Два часа записи разбираются примерно за пять минут. Со слайдами увидишь, чего на них не хватает.")),
     auth.email() ? uploadForm() : api.ready ? h("div", { class: "start-account" }, h("p", {}, "Нужен бесплатный аккаунт: лекции и прогресс сохранятся в нём."), h("a", { class: "button", href: "#/upload" }, "Войти и загрузить"))
       : h("p", { class: "note" }, "Загрузка работает на сайте в AWS. Здесь можно открыть пример."));

@@ -17,6 +17,7 @@ def handler(event, context):
     chunks = transcript.to_chunks(phrases, size)
     for index, chunk in enumerate(chunks):
         aws.write_json(f"work/{lid}/chunk-{index}.json", chunk)
+    aws.write_json(f"transcript/{lid}.json", phrases)  # kept with the lecture, for questions
     item = aws.table().get_item(Key={"lecture_id": lid})["Item"]
     pages = slides.pages(aws.read_bytes(f"slides/{lid}/slides.pdf")) if item["has_slides"] else None
     aws.write_json(f"work/{lid}/meta.json", {"duration": int(phrases[-1]["end"]), "pages": pages})

@@ -23,12 +23,17 @@ main:focus { outline: none; }
 .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .icon-play { fill: currentColor; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px var(--side); }
-.top nav { display: flex; gap: 28px; font-weight: 500; }
+.top nav { position: relative; display: flex; gap: 28px; font-weight: 500; }
 .top nav a { text-decoration: none; padding: 6px 0; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; text-decoration: none; }
 .brand svg { width: 28px; height: 28px; }
 .brand path { stroke: currentColor; stroke-width: 1.6; }
-main { padding: 0 var(--side) 72px; overflow-x: clip; }
+main { min-height: calc(100dvh - 190px); padding: 0 var(--side) 72px; overflow-x: clip; }
+.nav-line { position: absolute; left: 0; top: 0; width: 100px; height: 2px; background: currentColor; transform-origin: left; opacity: 0; pointer-events: none; transition: transform 260ms var(--ease-in-out), opacity 160ms ease; } .nav-line.instant { transition: none; }
+.bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 40px; margin: 0 var(--side); padding: 28px 0 36px; border-top: 1px solid var(--edge); color: var(--soft); font-size: 0.95rem; } .bottom p { max-width: 48ch; } .bottom nav { align-items: baseline; display: flex; flex-wrap: wrap; gap: 8px 28px; } .bottom button { min-height: 0; padding: 0; line-height: inherit; cursor: pointer; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+body:has(.dock) .bottom { margin-bottom: 72px; } .room .bottom { border-color: #2c2c2c; color: #a5a5a5; }
+.skeleton { display: grid; gap: 32px; animation: late 300ms ease 250ms backwards; } .skeleton i { display: block; height: 290px; border-radius: 18px; background: var(--mist); animation: breathe 1100ms ease-in-out infinite alternate; } .skeleton i:first-of-type { height: 110px; width: min(620px, 80%); } .skeleton.rows { gap: 14px; } .skeleton.rows i { height: 78px; width: 100%; } .room .skeleton i { background: #1d1d1d; }
+@keyframes late { from { opacity: 0; } } @keyframes breathe { to { opacity: 0.45; } }
 .button {
   position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 12px 24px;
   border: 0; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
@@ -46,8 +51,9 @@ main { padding: 0 var(--side) 72px; overflow-x: clip; }
   .button:hover:not(:disabled) { background: #333; } .button.quiet:hover:not(:disabled) { background: #dedcd9; }
   .top nav a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
 }
-.message, .waiting { max-width: 760px; padding-top: 8vh; display: grid; gap: 22px; justify-items: start; }
-.message p, .waiting > p { font-size: 1.15rem; max-width: 56ch; }
+.message { max-width: 760px; padding-top: 8vh; display: grid; gap: 22px; justify-items: start; }
+.waiting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: clamp(32px, 6vw, 96px); align-items: center; padding-top: 8px; } .waiting > div:first-child { display: grid; gap: 22px; } .waiting .window { display: grid; place-items: center; height: clamp(420px, calc(100dvh - 200px), 700px); } .waiting .voice { width: min(78%, 520px); } .voice .dim { opacity: 0.16; } .voice :is(line, circle) { transition: opacity 600ms ease; }
+.message p, .waiting p { font-size: 1.15rem; max-width: 56ch; }
 .stages { list-style: none; display: grid; gap: 6px; margin-top: 18px; font-size: clamp(1.15rem, 2.4vw, 1.5rem); font-weight: 600; }
 .stages li { display: flex; align-items: center; gap: 16px; padding: 8px 0; color: #6f6d6a; transition: color 300ms ease; }
 .stages .done, .stages .now { color: var(--ink); }
@@ -56,10 +62,12 @@ main { padding: 0 var(--side) 72px; overflow-x: clip; }
 .done .dot { background: var(--ink); border-color: var(--ink); color: #fff; } .done .dot .icon { opacity: 1; }
 .now .dot { border-color: var(--ink); border-right-color: transparent; animation: turn 800ms linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
-@media (max-width: 560px) { .top nav { gap: 16px; font-size: 0.95rem; } .top nav .more { display: none; } .brand { font-size: 1.1rem; gap: 7px; } .top { padding-block: 14px; } }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 2s !important; transition-property: opacity, color, background-color, border-color !important; }
+@media (max-width: 860px) { .waiting { grid-template-columns: minmax(0, 1fr); } .waiting .window { height: 320px; } .waiting .voice { width: 260px; } }
+@media (max-width: 560px) { .top nav { flex-basis: 100%; justify-content: space-between; gap: 6px; font-size: 0.88rem; } .top nav a[href="#/demo"] { display: none; } .brand { font-size: 1.1rem; gap: 7px; } .top { flex-wrap: wrap; gap: 2px 16px; padding-block: 14px; } }
+html.calm { /* set by motion.js: the system setting or the student's own choice */
+  scroll-behavior: auto;
+  *, *::before, *::after { transition-property: opacity, color, background-color, border-color !important; }
   .now .dot { animation: none; border-right-color: var(--ink); }
 }
 html { scrollbar-gutter: stable; } html:has(dialog[open]) { overflow: hidden; }
+@media (max-width: 350px) { .top nav { overflow-x: auto; justify-content: start; gap: 12px; } }

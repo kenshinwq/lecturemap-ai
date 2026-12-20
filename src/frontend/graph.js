@@ -4,7 +4,7 @@ import { handAngle, place } from "./layout.js";
 import { spoken } from "./player.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const LABELS = { green: "понято", yellow: "понято частично", red: "пробел" };
+const LABELS = { green: "подтверждено", yellow: "не закреплено", red: "пробел" };
 const STAGGER_MS = 420;
 const BEAM = 0.2; // radians of trail behind the radar hand
 const svgEl = (name, cls) => { const el = document.createElementNS(NS, name); el.setAttribute("class", cls); return el; };
@@ -95,12 +95,14 @@ export function createGraph(data, onSelect) {
   }
   function run() {
     cancelAnimationFrame(frame);
-    if (seen && !calm()) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    if (calm()) paint(performance.now(), 0);
+    else if (seen) { last = performance.now(); frame = requestAnimationFrame(tick); }
   }
   const resize = new ResizeObserver(layout);
   const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
   resize.observe(el);
   sight.observe(el);
+  addEventListener("motion", run);
   document.fonts?.ready.then(layout);
   el.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
@@ -117,7 +119,12 @@ export function createGraph(data, onSelect) {
     el,
     // Topics that the slides do not explain fall back into the centre.
     slidesOnly(on) {
-      stars.filter((s) => s.aloud).forEach((s) => { s.goal = on ? 0 : 1; s.button.inert = on; });
+      const aloud = stars.filter((s) => s.aloud);
+      aloud.forEach((s, i) => {
+        s.goal = on ? 0 : 1;
+        s.button.inert = on;
+        if (!on && born) s.wait = performance.now() - born + STAGGER_MS * Math.sqrt(i / aloud.length); // they come back as a wave
+      });
       paint(performance.now(), 0);
     },
     listen(seconds, playing) {
@@ -125,6 +132,8 @@ export function createGraph(data, onSelect) {
       stars.forEach((s) => mark(s.topic.id, "now", playing && s.topic.segments.some(([a, b]) => seconds >= a && seconds < b)));
       if (calm()) paint(performance.now(), 0);
     },
+    /** Topics that answer the question stay lit until the next one. */
+    found(ids) { stars.forEach((s) => mark(s.topic.id, "found", ids.includes(s.topic.id))); },
     light(topic, on) { mark(topic.id, "lit", on); },
     update(status) {
       stars.forEach((s) => {
@@ -136,6 +145,6 @@ export function createGraph(data, onSelect) {
       });
     },
     focus(topic) { byId.get(topic.id).button.focus({ preventScroll: true }); },
-    stop() { cancelAnimationFrame(frame); resize.disconnect(); sight.disconnect(); },
+    stop() { cancelAnimationFrame(frame); removeEventListener("motion", run); resize.disconnect(); sight.disconnect(); },
   };
 }

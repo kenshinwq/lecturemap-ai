@@ -1,0 +1,21 @@
+/* The session: one star is one topic. The fuller the star, the better the topic is known. */
+.window.session { height: auto; } .session ul { list-style: none; margin: 0; padding: 0 clamp(18px, 3vw, 44px); }
+.exam-row { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.35fr) auto auto; gap: 18px clamp(24px, 3.4vw, 56px); align-items: center; padding: 30px 0; } .exam-row + .exam-row { border-top: 1px solid #2c2c2c; }
+.exam-row h2 { font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; } .exam-row p { color: #b8b8b8; text-wrap: pretty; } .exam-row p b { color: #fff; font-weight: 600; } .exam-name { display: grid; gap: 6px; } .exam-topics { display: grid; gap: 12px; }
+.stars { display: flex; flex-wrap: wrap; gap: 7px; } .stars i, .star-key .key i { width: 13px; height: 13px; border-radius: 50%; }
+.stars .proven { background: #3fce8e; } .stars .passed { border: 1.5px solid var(--marker); background: linear-gradient(0deg, var(--marker) 50%, transparent 50%); } .stars .gap { border: 3px solid #ff7466; } .stars .new { border: 1.5px solid #8b8b8b; }
+.star-key { display: grid; gap: 12px; } .star-key .key .proven i { background: var(--green); } .star-key .key .passed i { border: 1.5px solid #b98f00; background: linear-gradient(0deg, #e0ad00 50%, transparent 50%); } .star-key .key .gap i { border: 3px solid #e5483a; background: none; } .star-key .key .new i { border: 1.5px solid #000; background: none; }
+.exam-numbers { display: flex; gap: 28px; } .exam-numbers div { display: grid; gap: 2px; } .exam-numbers dt { font-size: 0.88rem; color: #b8b8b8; } .exam-numbers dd { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; } .exam-row .button { min-width: 168px; text-align: center; }
+
+.growth, .mocks { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 32px clamp(32px, 6vw, 96px); align-items: start; padding-top: clamp(32px, 6vh, 72px); }
+.growth-text { display: grid; gap: 18px; } .growth-text p { max-width: 48ch; } .growth figure { display: grid; gap: 12px; } .growth figcaption { font-weight: 600; }
+.columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(3px, 0.7vw, 8px); height: 220px; } .column { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; border-radius: 4px; background: var(--mist); } .column i { display: block; flex: none; border-radius: 4px 4px 0 0; }
+.column .proven, .growth .key .proven i { background: var(--green); } .column .passed, .growth .key .passed i { background: #e0ad00; } .columns-days { display: flex; justify-content: space-between; color: var(--soft); font-size: 0.92rem; }
+.mock-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 18px 0; } .mock-row b { font-size: 1.22rem; font-weight: 600; line-height: 1.25; } .mock-row span { grid-row: 2; color: var(--soft); } .mock-row .button { grid-area: 1 / 2 / span 2; }
+
+.mock-room { max-width: 820px; } .mock-score { font-size: clamp(3rem, 9vw, 6rem); font-weight: 700; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; } .mock .status:empty { display: none; }
+.mistakes { display: grid; gap: 8px; width: 100%; padding-top: 24px; } .mistakes ol { list-style: none; } .mistakes li { display: grid; gap: 8px; padding: 22px 0; border-top: 1px solid var(--edge); } .mistakes p { max-width: 64ch; }
+
+@media (max-width: 1180px) { .exam-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } .exam-row .button { justify-self: start; } }
+@media (max-width: 860px) { .growth, .mocks { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .exam-row { grid-template-columns: minmax(0, 1fr); padding: 24px 0; } .exam-row .button { width: 100%; } .columns { height: 170px; } .mock-row { grid-template-columns: minmax(0, 1fr); } .mock-row span, .mock-row .button { grid-area: auto; } .mock-row .button { margin-top: 8px; } }

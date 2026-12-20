@@ -41,6 +41,7 @@ locals {
     prepare = [
       { actions = ["s3:GetObject", "s3:PutObject"], resources = [local.work] },
       { actions = ["s3:GetObject"], resources = ["${var.media_bucket.arn}/slides/*"] },
+      { actions = ["s3:PutObject"], resources = ["${var.media_bucket.arn}/transcript/*"] },
       { actions = ["dynamodb:GetItem"], resources = [var.table.arn] },
     ]
     analyze = [
@@ -70,8 +71,8 @@ module "step" {
   package     = var.package
   environment = local.env
   statements  = each.value
-  # Two models, 130 s each, plus overhead.
-  timeout = 300
+  # Two models, 130 s each, plus overhead. A lesson needs three answers: the text, the questions and their check.
+  timeout = each.key == "lesson" ? 840 : 300
   memory  = 512
 }
 

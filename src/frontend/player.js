@@ -13,7 +13,7 @@ function segments(topics, duration) {
 }
 
 export function player(url, topics, duration) {
-  if (!url) return { el: h("p", { class: "note" }, "Аудио хранится 7 дней и уже удалено. Карта и уроки остались."), play: null, stop() {}, watch() {}, follow() {} };
+  if (!url) return { el: h("p", { class: "note" }, "Аудио хранится 30 дней и уже удалено. Карта и уроки остались."), play: null, stop() {}, watch() {}, follow() {} };
   const audio = new Audio(url);
   audio.preload = "metadata";
   let part = null;

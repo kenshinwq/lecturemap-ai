@@ -100,6 +100,9 @@ module "api" {
   network         = module.network
   model_ids       = var.model_ids
   allowed_origins = local.origins
+  account_id      = local.account
+  speech_model    = var.speech_model
+  speech_key      = local.speech_key_parameter
   auth            = module.auth
   daily_lectures  = var.daily_lectures
 }

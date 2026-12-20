@@ -19,14 +19,14 @@ def reply(**kw):
 
 
 def test_lesson_keeps_the_right_answer_after_shuffling():
-    quiz = lessons.clean(reply(), {1})["quiz"]
+    quiz = lessons.questions(reply(), {1})
     assert quiz[0]["options"][quiz[0]["answer"]] == "right"
     assert sorted(quiz[0]["options"]) == ["b", "c", "d", "right"]
 
 
 def test_right_answers_do_not_share_one_place():
     many = [{**QUESTION, "question": f"Q{i}?"} for i in range(40)]
-    places = {lessons.clean(reply(quiz=[q]), {1})["quiz"][0]["answer"] for q in many}
+    places = {lessons.questions(reply(quiz=[q]), {1})[0]["answer"] for q in many}
     assert places == {0, 1, 2, 3}
 
 
@@ -34,13 +34,19 @@ def test_right_answers_do_not_share_one_place():
     {"phrase": 9}, {"answer": 4}, {"answer": True}, {"options": ["a", "A ", "b", "c"]},
     {"options": ["a", "b"]}, {"options": ["a", "b", "c", 4]}, {"question": ""}, {"options": None}])
 def test_bad_questions_are_dropped(bad):
-    assert lessons.clean(reply(quiz=[{**QUESTION, **bad}]), {1})["quiz"] == []
+    assert lessons.questions(reply(quiz=[{**QUESTION, **bad}]), {1}) == []
+
+
+def test_questions_about_different_points_go_first():
+    many = [{**QUESTION, "question": f"Q{i}", "point": p} for i, p in enumerate([0, 0, 1, 1, 2, None])]
+    got = lessons.questions(reply(quiz=[*many, {**QUESTION, "question": "q0"}]), {1})
+    assert [q["question"] for q in got] == ["Q0", "Q2", "Q4", "Q5", "Q1", "Q3"]
 
 
 def test_lesson_without_evidence_is_an_error():
     for bad in ({"parts": [{**PART, "phrase": 5}]}, {"parts": []}, {"parts": None}):
         with pytest.raises(llm.InvalidModelOutput):
-            lessons.clean(reply(**bad), {1})
+            lessons.parts(reply(**bad), {1})
 
 
 def test_source_takes_only_the_place_of_the_topic():
@@ -55,8 +61,8 @@ def test_lesson_step_and_finish(cloud, monkeypatch):  # noqa: F811
     table, _ = cloud(Table(), S3({
         f"work/{LID}/source-t0.json": json.dumps({"topic": topic, "phrases": [{"n": 1, "text": "said"}]}).encode(),
         f"work/{LID}/map.json": json.dumps({"title": "L", "sections": [{"title": "S", "topics": [topic, other]}]}).encode()}))
-    right = lessons.clean(reply(), {1})["quiz"][0]["answer"]
-    answers = iter([reply(), {"checks": [{"id": 0, "correct": [right], "sound": True}]}])
+    right = lessons.questions(reply(), {1})[0]["answer"]
+    answers = iter([reply(), reply(), {"checks": [{"id": 0, "correct": [right], "sound": True}]}])
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: next(answers))
     done = lesson.handler({"lecture_id": LID, "output_language": "ru", "topic_id": "t0"}, CTX)
     assert done == {"id": "t0"}

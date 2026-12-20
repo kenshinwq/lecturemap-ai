@@ -1,8 +1,9 @@
-"""API for signed-in students: lectures and progress. Runs inside the VPC."""
+"""API for signed-in students: lectures, subjects and progress. Runs inside the VPC."""
 import time
 import uuid
 
 import aws
+import courses
 import users
 from web import UserError, body, endpoint
 
@@ -45,7 +46,7 @@ def new_item(data, audio_key, lid, owner):
             "lecture_language": choice(data, "lecture_language", LECTURE_LANGUAGES),
             "output_language": choice(data, "output_language", OUTPUT_LANGUAGES),
             "has_slides": data.get("slides") is not None, "audio_key": audio_key, "attempts": 0,
-            "audio_until": now + 7 * DAY, "expires_at": now + 30 * DAY}
+            "audio_until": now + 30 * DAY, "expires_at": now + 180 * DAY}
 
 
 def create(event):
@@ -54,6 +55,7 @@ def create(event):
     mime = check_file(data.get("audio"), AUDIO, MAX_AUDIO, "Аудио")
     if data.get("slides") is not None:
         check_file(data["slides"], SLIDES, MAX_SLIDES, "Слайды")
+    course = courses.clean_title(data.get("course") or courses.DEFAULT)
     lid = str(uuid.uuid4())
     audio_key = f"audio/{lid}/lecture.{AUDIO[mime]}"
     item = new_item(data, audio_key, lid, owner)
@@ -62,6 +64,7 @@ def create(event):
     if item["has_slides"]:
         uploads = {**uploads, "slides": upload(f"slides/{lid}/slides.pdf", "application/pdf", MAX_SLIDES)}
     aws.table().put_item(Item=item)
+    courses.add_lecture(owner, course, lid)
     return 201, {"lecture_id": lid, "uploads": uploads}
 
 
@@ -75,7 +78,7 @@ def read(event):
         "get_object", Params={"Bucket": aws.bucket(), "Key": item["audio_key"]},
         ExpiresIn=PLAY_SECONDS) if int(item["audio_until"]) > time.time() else None
     return 200, {**data, "map": aws.unpack(item["result"]), "audio_url": url,
-                 "progress": users.progress(users.user_id(event), item["lecture_id"])}
+                 **users.progress(users.user_id(event), item["lecture_id"])}
 
 
 def mine(event):
@@ -83,14 +86,33 @@ def mine(event):
 
 
 def save(event):
-    colours = users.check_colours(body(event).get("topics"))
-    item = users.own_lecture(event)
-    users.save_progress(users.user_id(event), item, colours)
-    return 200, {"saved": len(colours)}
+    data = body(event)
+    colours, reviews = users.check_colours(data.get("topics", {})), users.check_reviews(data.get("reviews", []))
+    if not colours and not reviews:
+        raise UserError(400, "Некорректный прогресс.")
+    users.save_progress(users.user_id(event), users.own_lecture(event), colours, reviews)
+    return 200, {"saved": len(colours) + len(reviews)}
 
 
-ROUTES = {"GET /lectures": mine, "POST /lectures": create, "GET /lectures/{id}": read,
-          "PUT /lectures/{id}/progress": save}
+def delete(event):
+    """Removes the recording, the map and the answers. The lecture row goes last, so a failed attempt can be repeated."""
+    user, item = users.user_id(event), users.own_lecture(event)
+    if item["status"] == "PROCESSING":
+        raise UserError(409, "Лекция ещё разбирается. Удали её через несколько минут.")
+    if item.get("owner_id") != user:  # lectures from before the accounts are open to everyone, but belong to nobody
+        raise UserError(403, "Эту лекцию нельзя удалить.")
+    lid = item["lecture_id"]
+    for key in (item["audio_key"], f"slides/{lid}/slides.pdf", f"transcript/{lid}.json"):
+        aws.s3().delete_object(Bucket=aws.bucket(), Key=key)
+    courses.forget(user, lid)
+    aws.users().delete_item(Key={"user_id": user, "lecture_id": lid})
+    aws.table().delete_item(Key={"lecture_id": lid})
+    return 200, {"deleted": lid}
+
+
+ROUTES = {"DELETE /lectures/{id}": delete, "GET /lectures": mine, "POST /lectures": create, "GET /lectures/{id}": read,
+          "PUT /lectures/{id}/progress": save, "PUT /lectures/{id}/course": courses.move,
+          "GET /study": courses.study, "PUT /courses": courses.change}
 
 
 @endpoint

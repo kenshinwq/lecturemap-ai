@@ -1,8 +1,25 @@
 import * as api from "./api.js";
 import { clock, h, icon } from "./dom.js";
-import { runQuiz, score, scoreText } from "./quiz.js";
+import { trusted } from "./flags.js";
+import { stage, sureness } from "./knowledge.js";
+import { reviewsOf, runQuiz, score, scoreText, topicTest } from "./quiz.js";
 
-const RESULT = { green: "Понято", yellow: "Понято частично", red: "Здесь пробел" };
+const percent = (x) => `${(x * 100).toLocaleString("ru", { maximumFractionDigits: 1 })}%`;
+const SOON = "Завтра пройди тест с другими вопросами или объясни тему своими словами сейчас.";
+const TESTED = {
+  pass: ["green", "Тест пройден"],
+  fail: ["red", "Здесь пробел"],
+  few: ["yellow", "Вопросов не хватило"],
+};
+/** What the result of a test means and what to do next. */
+function meaning(kind, answers, now) {
+  if (kind === "fail") return "После второй ошибки тест останавливается: сначала лучше вернуться к уроку.";
+  if (kind === "few") return "Все ответы верные, но в этой лекции мало вопросов по теме. Объясни её своими словами, это надёжнее.";
+  const sure = `Сайт уверен на ${percent(sureness(score(answers), answers.filter((a) => !a.flagged).length))}, что ты знаешь тему.`;
+  return now === "proven" ? `${sure} Тема подтверждена.` : `${sure} Чтобы подтвердить её, нужно второе доказательство. ${SOON}`;
+}
+
+const RESULT = { green: "Всё главное названо", yellow: "Названо не всё", red: "Здесь пробел" };
 
 function slideNote({ status, page, quote }) {
   if (status === "mentioned") return h("p", { class: "source spoken" }, icon("voice"), h("span", {}, `На слайде ${page} только «${quote}». Объяснили вслух`));
@@ -42,7 +59,7 @@ function selfCheck(topic, onDone, reason) {
       onclick: () => {
         const points = boxes.map(({ text, input }) => ({ text, covered: input.checked }));
         const n = points.filter((p) => p.covered).length;
-        onDone({ points, feedback: "", status: n === points.length ? "green" : n ? "yellow" : "red" });
+        onDone({ points, self: true, feedback: "", status: n === points.length ? "green" : n ? "yellow" : "red" });
       },
     }, "Оценить ответ"));
 }
@@ -60,7 +77,7 @@ function verdictPoints(points) {
   }));
 }
 
-export function lesson({ lecture, topic, audio, onGrade, onNext, hasNext, onClose }) {
+export function lesson({ lecture, topic, audio, history, onGrade, onNext, hasNext, onClose }) {
   const root = h("article", { class: "lesson" });
   const heading = () => h("h2", { tabindex: "-1" }, topic.title);
   const show = (...nodes) => {
@@ -76,35 +93,40 @@ export function lesson({ lecture, topic, audio, onGrade, onNext, hasNext, onClos
       !topic.parts && topic.example && h("section", { class: "example" }, h("h3", {}, "Пример из лекции"), h("p", {}, topic.example)),
       topic.common_mistake && h("section", { class: "mistake" }, h("h3", {}, "Не перепутай"), h("p", {}, topic.common_mistake)),
       h("div", { class: "foot actions" },
-        topic.quiz?.length && h("button", { type: "button", class: "button", onclick: test }, "Пройти тест"),
-        h("button", { type: "button", class: topic.quiz?.length ? "button quiet" : "button", onclick: check }, "Объяснить своими словами")));
+        trusted(topic.quiz).length > 0 && h("button", { type: "button", class: "button", onclick: test }, "Пройти тест"),
+        h("button", { type: "button", class: trusted(topic.quiz).length ? "button quiet" : "button", onclick: check }, "Объяснить своими словами")));
   }
 
   function result(grade) {
-    onGrade(grade.status);
+    const right = grade.points.filter((p) => p.covered).length;
+    onGrade({ kind: grade.self ? "self" : "text", right, total: grade.points.length });
     const again = h("button", { type: "button", class: "button", onclick: read }, "Повторить тему");
     const toMap = h("button", { type: "button", class: "button quiet", onclick: onClose }, "К карте");
     const next = hasNext() && h("button", { type: "button", class: grade.status === "green" ? "button" : "button quiet", onclick: onNext }, "Следующая тема");
     show(heading(), h("p", { class: `verdict ${grade.status}`, role: "status" }, h("span", {}, RESULT[grade.status])),
-      grade.feedback && h("p", { class: "feedback" }, grade.feedback), verdictPoints(grade.points),
+      grade.feedback && h("p", { class: "feedback" }, grade.feedback),
+      grade.self && grade.status === "green" && h("p", { class: "feedback" }, "Ты оценил себя сам, поэтому тема пока не подтверждена. Завтра пройди тест с другими вопросами."), verdictPoints(grade.points),
       grade.status !== "green" && listen(),
       h("div", { class: "foot actions" }, grade.status !== "green" && again, next, toMap));
   }
 
   function test() {
     audio.watch(null);
-    root.replaceChildren(runQuiz(topic.quiz.map((quiz) => ({ topic, quiz })), {
+    const source = topicTest(topic, history());
+    root.replaceChildren(runQuiz(source, {
       result(answers) {
-        const n = score(answers);
-        const level = n === answers.length ? "green" : n ? "yellow" : "red";
-        onGrade(level);
+        const kind = source.result(answers) || "few";
+        const [level, title] = TESTED[kind];
+        const [review] = reviewsOf(answers);
+        if (review) onGrade({ kind: review.kind, right: review.right, total: review.total });
+        const now = stage(history());
         const explain = h("button", { type: "button", class: "button", onclick: check }, "Объяснить своими словами");
         const again = h("button", { type: "button", class: "button", onclick: read }, "Повторить тему");
         const next = hasNext() && h("button", { type: "button", class: "button quiet", onclick: onNext }, "Следующая тема");
         return h("div", { class: "lesson" }, heading(),
-          h("p", { class: `verdict ${level}`, role: "status" }, h("span", {}, RESULT[level])),
-          h("p", { class: "feedback" }, scoreText(n, answers.length)),
-          h("div", { class: "foot actions" }, level === "green" ? explain : again, next, h("button", { type: "button", class: "button quiet", onclick: onClose }, "К карте")));
+          h("p", { class: `verdict ${level}`, role: "status" }, h("span", {}, now === "proven" && kind === "pass" ? "Подтверждено" : title)),
+          h("p", { class: "feedback" }, `${scoreText(answers)}. ${meaning(kind, answers, now)}`),
+          h("div", { class: "foot actions" }, kind === "fail" ? again : now === "proven" ? null : explain, next, h("button", { type: "button", class: "button quiet", onclick: onClose }, "К карте")));
       },
     }));
     root.querySelector("h2").focus({ preventScroll: true });

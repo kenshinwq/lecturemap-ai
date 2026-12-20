@@ -19,6 +19,7 @@ LID = "f47ac10b-58cc-4372-a567-0e02b2c3d479"
 
 class Table:
     def __init__(self, item=None, deny=False, rows=()):
+        self.deleted = []
         self.item, self.deny, self.rows, self.puts, self.updates = item, deny, list(rows), [], []
 
     def query(self, **kw):
@@ -26,6 +27,9 @@ class Table:
 
     def put_item(self, Item, **kw):
         self.puts.append(Item)
+
+    def delete_item(self, Key):
+        self.deleted.append(Key)
 
     def get_item(self, Key, **kw):
         return {"Item": self.item} if self.item else {}
@@ -47,7 +51,12 @@ class S3:
         return "https://s3/" + Params["Key"]
 
     def get_object(self, Bucket, Key):
+        if Key not in self.files:
+            raise ClientError({"Error": {"Code": "AccessDenied"}}, "GetObject")
         return {"Body": io.BytesIO(self.files[Key])}
+
+    def delete_object(self, Bucket, Key):
+        self.files.pop(Key, None)
 
     def put_object(self, Bucket, Key, Body, **kw):
         self.files[Key] = Body
@@ -157,7 +166,8 @@ def ask(cloud, monkeypatch, reply, answer="мой ответ", table=None, topic
 def test_examiner_grades(cloud, monkeypatch):
     status, body = ask(cloud, monkeypatch, {"quotes": ["мой ответ", ""], "manipulation": False, "feedback": "ok"})
     assert status == 200 and body["data"]["status"] == "yellow"
-    assert body["data"]["points"] == [{"text": "a", "covered": True}, {"text": "b", "covered": False}]
+    assert body["data"]["points"] == [{"text": "a", "covered": True, "quote": "мой ответ"},
+                                      {"text": "b", "covered": False, "quote": ""}]
 
 
 def test_examiner_limits_and_errors(cloud, monkeypatch):
@@ -179,6 +189,7 @@ def test_pipeline_end_to_end(cloud, monkeypatch):
     base = {"lecture_id": LID, "output_language": "ru"}
     chunks = prepare.handler({**base, "part_count": 2}, CTX)["chunks"]
     assert chunks == [{**base, "index": 0}]
+    assert len(json.loads(s3.files[f"transcript/{LID}.json"])) == 6
     monkeypatch.setattr(llm, "ask_json", lambda *a, **k: {"topics": [
         {"title": "T", "explanation": "E", "example": "X", "common_mistake": "M",
          "key_points": [{"text": "k", "phrase": 1}], "example_phrase": 1, "first_phrase": 1, "last_phrase": 2}]})

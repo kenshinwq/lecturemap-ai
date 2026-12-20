@@ -10,6 +10,7 @@ from functools import lru_cache
 import boto3
 
 import aws
+import transcript
 
 log = logging.getLogger()
 URL = "https://api.groq.com/openai/v1/audio/transcriptions"
@@ -30,24 +31,25 @@ def api_key():
     return reply["Parameter"]["Value"].strip()
 
 
-def form(fields, audio):
+def form(fields, audio, name, mime):
     boundary = uuid.uuid4().hex
     text = "".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'
                    for k, v in fields.items())
-    head = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="part.flac"\r\n'
-            "Content-Type: audio/flac\r\n\r\n")
+    head = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+            f"Content-Type: {mime}\r\n\r\n")
     return (text + head).encode() + audio + f"\r\n--{boundary}--\r\n".encode(), boundary
 
 
-def recognise(audio, language):
-    body, boundary = form({"model": os.environ.get("SPEECH_MODEL", "whisper-large-v3"), "language": language,
+def recognise(audio, language, name="part.flac", mime="audio/flac", timeout=200):
+    body, boundary = form({"model": os.environ.get("SPEECH_MODEL", "whisper-large-v3"),
+                           **({"language": language} if language else {}),  # None: Whisper finds it itself
                            "response_format": "verbose_json", "temperature": "0",
-                           "timestamp_granularities[]": "segment"}, audio)
+                           "timestamp_granularities[]": "segment"}, audio, name, mime)
     request = urllib.request.Request(URL, data=body, headers={
         "Authorization": f"Bearer {api_key()}", "User-Agent": "lecturemap/1.0",
         "Content-Type": f"multipart/form-data; boundary={boundary}"})
     try:
-        with urllib.request.urlopen(request, timeout=200) as reply:
+        with urllib.request.urlopen(request, timeout=timeout) as reply:
             segments = json.load(reply).get("segments")
     except urllib.error.HTTPError as e:
         log.warning("speech API: HTTP %s %s", e.code, e.read()[:500])
@@ -58,6 +60,14 @@ def recognise(audio, language):
     if not isinstance(segments, list):
         raise SpeechUnavailable("no segments in the reply")
     return segments
+
+
+def spoken(segments):
+    """Without the text that Whisper invents in silence. An empty list if nothing was said."""
+    try:
+        return transcript.to_phrases(segments)
+    except transcript.EmptyTranscript:
+        return []
 
 
 def handler(event, context):

@@ -1,0 +1,68 @@
+/* The study screens: today, the course map, memory. The oral exam is in oral.css. */
+h1.big { font-size: clamp(2.2rem, 5.6vw, 4.8rem); line-height: 1.03; } h1.big span { display: block; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(24px, 3.4vw, 44px); padding-top: clamp(8px, 2vh, 28px); }
+.page-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 32px; }
+.window:is(.days, .course, .memory) { height: auto; }
+.example-note { justify-self: start; padding: 10px 18px; border-radius: 14px; background: var(--mist); }
+.subject select, .exam-date input, .controls select { min-height: 48px; padding: 8px 14px; border: 1px solid #8f8c88; border-radius: 10px; background: var(--sheet); max-width: 100%; }
+.subject select { font-weight: 600; } .exam-date { display: grid; gap: 6px; } .exam-date > span:first-child { font-weight: 600; font-size: 0.95rem; }
+
+/* Today: every dot is one topic, the line leads to the exam */
+.days { display: grid; align-items: end; padding: clamp(24px, 4vw, 52px) clamp(14px, 3vw, 44px) 26px; min-height: 290px; }
+.day { display: grid; justify-items: center; gap: 12px; min-width: 0; } .dots { display: grid; gap: 14px; justify-items: center; }
+.dots i { width: 13px; height: 13px; border: 1.5px solid #9b9b9b; border-radius: 50%; }
+.day.now .dots i { width: 20px; height: 20px; border-color: #fff; }
+.day.now .dots .red { background: #ff7466; border-color: #ff7466; } .day.now .dots .yellow { background: var(--marker); border-color: var(--marker); } .day.now .dots .green { background: #3fce8e; border-color: #3fce8e; } .day.now .dots .done { background: #fff; }
+.day .tick { width: 100%; height: 9px; border-top: 1.5px solid #6b6b6b; position: relative; } .day .tick::after { content: ""; position: absolute; left: 50%; top: -1px; height: 9px; border-left: 1.5px solid #6b6b6b; }
+.day b { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 1.1rem; line-height: 1; } .day small { font-size: 0.88rem; color: #b3b3b3; line-height: 1; white-space: nowrap; } .day.now small { color: #fff; }
+.day.end .dots { font-weight: 700; font-size: 1.15rem; } .day.end .dots::after { content: ""; width: 46px; height: 46px; border-radius: 50%; background: #fff; margin: 8px; box-shadow: 0 0 0 8px #000, 0 0 0 9.5px #8a8a8a; }
+.plan { display: grid; grid-template-columns: minmax(0, 0.55fr) minmax(0, 1fr); gap: 24px 72px; align-items: start; } .plan > div { display: grid; gap: 18px; justify-items: start; } .plan p { max-width: 42ch; }
+.stepper { display: flex; align-items: center; gap: 14px; font-weight: 500; } .stepper button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ecebe9; font-size: 1.3rem; line-height: 1; cursor: pointer; } .stepper button:disabled { opacity: 0.4; cursor: default; } .stepper span { min-width: 8.5em; text-align: center; }
+.list { list-style: none; } .list li { border-bottom: 1px solid var(--edge); } .list li:first-child { border-top: 1px solid var(--edge); }
+.item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 18px 10px; text-decoration: none; transition: background-color 160ms ease; }
+.item i { justify-self: center; width: 12px; height: 12px; border-radius: 50%; background: var(--c); } .item.none i { background: none; border: 1.5px solid #000; } .item b { font-size: 1.22rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; } .item span { color: var(--soft); } .item .reason { grid-column: 2 / -1; } .item.done b { font-weight: 500; color: var(--soft); }
+.red { --c: #e5483a; } .yellow { --c: #e0ad00; } .green { --c: var(--green); }
+
+/* Course map */
+.course .scroll { overflow-x: auto; scrollbar-color: #555 transparent; } .course svg { display: block; margin-inline: auto; }
+.course text { fill: #fff; font: 500 14px Onest, sans-serif; text-anchor: middle; paint-order: stroke; stroke: #000; stroke-width: 5px; } .course .hub text { font-weight: 700; font-size: 16px; }
+.course .ray { stroke: #5d5d5d; stroke-width: 1.2; } .spine { stroke: #3a3a3a; stroke-width: 1.2; stroke-dasharray: 2 7; } .link-line { fill: none; stroke: #8b8b8b; stroke-width: 1.2; opacity: 0.55; }
+.course .ray, .link-line, .node { transition: opacity 240ms ease, stroke 240ms ease; }
+.node { cursor: pointer; outline: none; } .dot-s { fill: #000; stroke: #fff; stroke-width: 1.8; } .s-green .dot-s { fill: #3fce8e; stroke: #3fce8e; } .s-yellow .dot-s { fill: #ffe04a; stroke: #ffe04a; } .s-red .dot-s { fill: #ff7466; stroke: #ff7466; }
+.node.small text { display: none; } .node.small:is(.main, :hover, :focus-visible) text { display: block; }
+.node .hit { fill: transparent; } .node:focus-visible .hit { stroke: #fff; stroke-width: 2; } .node:hover text { text-decoration: underline; } .ring { fill: none; stroke: transparent; stroke-width: 1.6; } .node.main .ring { stroke: #fff; }
+.focus .ray, .focus .node:not(.on) { opacity: 0.5; } .focus .link-line { opacity: 0.16; } .focus .link-line.on { opacity: 1; stroke: #fff; stroke-width: 2.6; stroke-dasharray: 1; animation: draw 620ms var(--ease-in-out) both; } @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.advice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: 24px clamp(18px, 3vw, 36px); border-top: 1px solid #2c2c2c; min-height: 112px; } .advice p { font-size: 1.2rem; line-height: 1.4; max-width: 56ch; text-wrap: pretty; }
+.button.white { background: #fff; color: #000; }
+.key { display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--soft); } .key span { display: flex; align-items: center; gap: 9px; } .key i { width: 11px; height: 11px; border-radius: 50%; background: var(--c); } .key .none i { background: none; border: 1.5px solid #000; }
+
+/* Memory */
+.memory > div:first-child { position: relative; padding-top: 12px; } .curves svg { display: block; } .curves path { fill: none; }
+.curves .grid { stroke: #2b2b2b; } .curves .now { stroke: #6b6b6b; } .curves .cross { stroke: #bdbdbd; }
+.curves .thin { stroke: #3d3d3d; stroke-width: 1; } .curves path.plan { stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; } .curves path.rest { stroke: #a8a8a8; stroke-width: 2; stroke-dasharray: 3 6; } .curves path.chosen { stroke: var(--marker); stroke-width: 2; stroke-linejoin: round; }
+.curves .event { fill: #000; stroke: var(--marker); stroke-width: 2; } .curves .event.done { fill: var(--marker); stroke: #000; }
+.curves text { fill: #b8b8b8; font: 500 14px Onest, sans-serif; } .curves .tick-y { text-anchor: end; font-variant-numeric: tabular-nums; } .curves .tick-x { text-anchor: middle; } .curves .tick-x.last { text-anchor: end; } .curves .end .value { font-size: 18px; font-weight: 700; fill: #fff; }
+.tip { position: absolute; top: 18px; display: grid; gap: 5px; min-width: 190px; max-width: 270px; padding: 12px 14px; border-radius: 10px; background: #fff; color: #000; font-size: 0.92rem; pointer-events: none; } .tip[hidden] { display: none; } .tip span { display: flex; align-items: center; gap: 8px; } .tip span b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tip i, .lines i { flex: none; width: 18px; height: 0; border-top: 3px solid #000; border-radius: 0; background: none; } :is(.tip, .lines) .rest i { border-top: 2px dashed #7a7a7a; } :is(.tip, .lines) .chosen i { border-top-color: #e0ad00; } .lines .thin i { border-top: 1px solid #8a8a8a; }
+.lines .plan, .tip .plan { display: flex; }
+.controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px clamp(28px, 6vw, 96px); padding: 22px clamp(18px, 3vw, 36px) 28px; border-top: 1px solid #2c2c2c; } .controls label { display: grid; gap: 10px; align-content: start; } .controls label > span { font-weight: 600; } .controls output { color: #c4c4c4; font-variant-numeric: tabular-nums; }
+.controls input { width: 100%; height: 28px; margin: 0; accent-color: #fff; cursor: pointer; } .controls select { background: #1d1d1d; color: #fff; border-color: #777; } .memory :focus-visible { outline-color: #fff; }
+.why-so { display: grid; gap: 16px; } .why-so > p { max-width: 62ch; font-size: 1.1rem; } .laws { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px clamp(28px, 4vw, 64px); padding-top: 14px; } .law { display: grid; gap: 10px; align-content: start; } .formula { font-size: clamp(1.25rem, 1.9vw, 1.6rem); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.numbers summary { cursor: pointer; font-weight: 500; padding: 8px 0; } .numbers table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; } .numbers :is(th, td) { padding: 8px 28px 8px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--edge); } .numbers thead th { font-weight: 600; }
+.research { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 32px clamp(32px, 6vw, 96px); align-items: start; padding-top: clamp(32px, 6vh, 72px); } .research > div { display: grid; gap: 18px; } .research-text { justify-items: start; } .research-text p { max-width: 52ch; }
+.trial { width: 100%; border-collapse: collapse; table-layout: fixed; } .trial th { text-align: left; font-weight: 600; padding: 16px 16px 16px 0; vertical-align: middle; line-height: 1.3; } .trial thead th { padding-block: 0 10px; color: var(--soft); font-weight: 500; font-size: 0.95rem; } .trial tbody tr { border-top: 1px solid var(--edge); } .trial small { display: block; color: var(--soft); font-weight: 400; font-size: 0.9rem; } .trial td { padding-right: 16px; }
+.meter { position: relative; display: grid; gap: 6px; } .meter i { height: 14px; border-radius: 0 4px 4px 0; background: #b9b6b2; transition: width 400ms var(--ease-out); } .plan .meter i, tr.plan .meter i { background: #000; } .meter b { font-variant-numeric: tabular-nums; }
+tr.plan { display: table-row; }
+
+@media (hover: hover) and (pointer: fine) { .button.white:hover:not(:disabled) { background: #dcdcdc; } .item:hover { background: var(--mist); } .stepper button:hover:not(:disabled) { background: #dedcd9; } }
+@media (max-width: 860px) { .page .plan, .research { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .window.course { overflow: visible; } .course .scroll { overflow: hidden; border-radius: 18px 18px 0 0; } .advice { position: sticky; bottom: 0; background: #000; border-radius: 0 0 18px 18px; } .advice p { font-size: 1.05rem; }
+  .controls { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .advice .button, .plan .button { width: 100%; } .days { min-height: 270px; padding-inline: 10px; } .day.now .dots i { width: 15px; height: 15px; } .dots i { width: 9px; height: 9px; } .day b { font-size: 0.92rem; } .day small { font-size: 0.76rem; }
+  .day.end .dots { font-size: 0.95rem; } .day.end .dots::after { width: 34px; height: 34px; box-shadow: 0 0 0 6px #000, 0 0 0 7.5px #8a8a8a; } .item { padding-inline: 2px; grid-template-columns: 20px minmax(0, 1fr); } .item span { grid-column: 2; } .exam-date, .exam-date input { width: 100%; }
+}
+html.calm { .focus .link-line.on { animation: none; stroke-dasharray: none; } }
+.formula sup { font-size: 0.68em; line-height: 0; }

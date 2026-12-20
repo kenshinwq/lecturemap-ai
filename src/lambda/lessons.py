@@ -4,7 +4,7 @@ import random
 from llm import InvalidModelOutput
 
 MARGIN = 20  # seconds around the topic, so that a thought is not cut
-MAX_PARTS, MAX_QUESTIONS, OPTIONS = 6, 3, 4
+MAX_PARTS, MAX_QUESTIONS, OPTIONS = 6, 10, 4
 MAX_CHARS = 24000
 
 
@@ -42,13 +42,26 @@ def _question(raw):
             "why": _text(raw.get("why"))}
 
 
-def clean(reply, numbers):
-    parts = [{"heading": _text(p.get("heading")), "text": _text(p.get("text"))}
+def parts(reply, numbers):
+    found = [{"heading": _text(p.get("heading")), "text": _text(p.get("text"))}
              for p in _items(reply.get("parts"), numbers) if _text(p.get("text"))]
-    if not parts:
+    if not found:
         raise InvalidModelOutput("the lesson is empty")
-    quiz = [q for q in (_question(r) for r in _items(reply.get("quiz"), numbers)) if q]
-    return {"parts": parts[:MAX_PARTS], "quiz": quiz}
+    return found[:MAX_PARTS]
+
+
+def questions(reply, numbers):
+    """Good questions, with different key points next to each other: even a short test then covers the whole topic."""
+    places, seen, ready = {}, set(), []
+    for raw in _items(reply.get("quiz"), numbers):
+        question = _question(raw)
+        if not question or question["question"].lower() in seen:
+            continue
+        seen.add(question["question"].lower())
+        point = raw["point"] if type(raw.get("point")) is int else -1
+        places[point] = places.get(point, -1) + 1
+        ready.append((places[point], question))
+    return [q for _, q in sorted(ready, key=lambda pair: pair[0])]
 
 
 def agreed(quiz, checks):

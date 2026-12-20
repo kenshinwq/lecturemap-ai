@@ -1,6 +1,8 @@
 // Sign in, sign up, e-mail code and a forgotten password: one form that changes its fields.
 import * as auth from "./auth.js";
+import * as api from "./api.js";
 import { h } from "./dom.js";
+import { createGraph } from "./graph.js";
 
 const PASSWORD_HINT = "От 8 символов, строчная латинская буква и цифра";
 
@@ -97,5 +99,14 @@ export function accountPage(reason) {
   });
 
   signIn();
-  return root;
+  // The example lecture keeps the visitor company.
+  const stage = h("div", { class: "window" });
+  let graph = null;
+  let gone = false;
+  api.demo().then((data) => {
+    if (gone) return;
+    graph = createGraph(data, (topic) => { location.hash = `#/demo/${topic.id}`; });
+    stage.append(graph.el);
+  }).catch((error) => console.warn("The example did not load", error));
+  return { el: h("div", { class: "entry" }, root, stage), leave() { gone = true; graph?.stop(); } };
 }

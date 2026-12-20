@@ -44,4 +44,15 @@ export const plural = (n, one, few, many) => {
   return d === 1 && dd !== 11 ? one : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many;
 };
 
-export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Runs once, when a good part of the element is on screen. Returns a function that cancels the wait. */
+export function reveal(el, run, part = 0.35) {
+  const sight = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    sight.disconnect();
+    run();
+  }, { threshold: part });
+  sight.observe(el);
+  return () => sight.disconnect();
+}
+
+export { calm } from "./motion.js";

@@ -84,4 +84,4 @@
 .weak { width: 100%; } .weak h3 { padding-bottom: 6px; } .weak .row { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
 @media (max-width: 560px) { .lecture-top .button, .foot .button { width: 100%; } .time { font-size: 0.82rem; } .dock { gap: 12px; } }
-@media (prefers-reduced-motion: reduce) { .points li, .why > *, .verdict span, .reading .paper::after { animation: none; } .drawer, .drawer[open] { transform: none; } }
+html.calm { .points li, .why > *, .verdict span, .reading .paper::after { animation: none; } .drawer, .drawer[open] { transform: none; } }

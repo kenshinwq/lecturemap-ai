@@ -1,4 +1,4 @@
-# HTTP API: lectures (inside the VPC) and examiner (outside, because it calls Bedrock).
+# HTTP API: lectures (inside the VPC) and the AI functions (outside, because they call Bedrock).
 terraform {
   required_providers {
     aws = { source = "hashicorp/aws" }
@@ -11,6 +11,9 @@ variable "package" { type = object({ output_path = string, output_base64sha256 =
 variable "media_bucket" { type = object({ id = string, arn = string }) }
 variable "table" { type = object({ name = string, arn = string }) }
 variable "network" { type = object({ subnet_ids = list(string), security_group_id = string }) }
+variable "account_id" { type = string }
+variable "speech_model" { type = string }
+variable "speech_key" { type = string }
 variable "model_ids" { type = list(string) }
 variable "allowed_origins" { type = list(string) }
 variable "users_table" { type = object({ name = string, arn = string }) }
@@ -32,26 +35,53 @@ module "lectures" {
     USERS_TABLE = var.users_table.name, STUDENT_LIMIT = var.daily_lectures.student, TOTAL_LIMIT = var.daily_lectures.total
   })
   statements = [
-    { actions = ["dynamodb:PutItem", "dynamodb:GetItem"], resources = [var.table.arn] },
+    { actions = ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:DeleteItem"], resources = [var.table.arn] },
     { actions = ["dynamodb:Query"], resources = ["${var.table.arn}/index/by-owner", var.users_table.arn] },
-    { actions = ["dynamodb:GetItem", "dynamodb:UpdateItem"], resources = [var.users_table.arn] },
+    { actions = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"], resources = [var.users_table.arn] },
+    { actions = ["s3:DeleteObject"], resources = [for k in ["audio", "slides", "transcript"] : "${var.media_bucket.arn}/${k}/*"] },
     { actions = ["s3:PutObject"], resources = ["${var.media_bucket.arn}/audio/*", "${var.media_bucket.arn}/slides/*"] },
     { actions = ["s3:GetObject"], resources = ["${var.media_bucket.arn}/audio/*"] },
   ]
 }
 
-module "examiner" {
-  source  = "../function"
-  name    = "${var.name}-examiner"
-  handler = "examiner.handler"
-  package = var.package
-  # API Gateway gives up after 30 s; two models at 12 s each fit inside.
-  timeout     = 29
-  environment = merge(local.env, { MODEL_IDS = join(",", var.model_ids), MODEL_TIMEOUT = "12" })
-  statements = [
+locals {
+  bedrock = { actions = ["bedrock:InvokeModel"], resources = [for m in var.model_ids : "arn:aws:bedrock:${var.region}::foundation-model/${m}"] }
+  # API Gateway gives up after 30 s, so two models share what is left after everything else.
+  ai = {
+    examiner = { model_timeout = 12, statements = [] }
+    ask      = { model_timeout = 12, statements = [{ actions = ["s3:GetObject"], resources = ["${var.media_bucket.arn}/transcript/*"] }] }
+    links    = { model_timeout = 12, statements = [{ actions = ["dynamodb:UpdateItem"], resources = [var.users_table.arn] }] }
+    oral = { model_timeout = 8, statements = [
+      { actions = ["ssm:GetParameter"], resources = ["arn:aws:ssm:${var.region}:${var.account_id}:parameter${var.speech_key}"] },
+    ] }
+  }
+}
+
+module "ai" {
+  source   = "../function"
+  for_each = local.ai
+  name     = "${var.name}-${each.key}"
+  handler  = "${each.key}.handler"
+  package  = var.package
+  timeout  = 29
+  memory   = 512
+  environment = merge(local.env, {
+    MODEL_IDS   = join(",", var.model_ids), MODEL_TIMEOUT = tostring(each.value.model_timeout)
+    USERS_TABLE = var.users_table.name, SPEECH_MODEL = var.speech_model, SPEECH_KEY_PARAMETER = var.speech_key
+  })
+  statements = concat([
     { actions = ["dynamodb:GetItem", "dynamodb:UpdateItem"], resources = [var.table.arn] },
-    { actions = ["bedrock:InvokeModel"], resources = [for m in var.model_ids : "arn:aws:bedrock:${var.region}::foundation-model/${m}"] },
-  ]
+    local.bedrock,
+  ], each.value.statements)
+}
+
+moved {
+  from = module.examiner
+  to   = module.ai["examiner"]
+}
+
+locals {
+  functions = merge({ lectures = module.lectures }, module.ai)
 }
 
 resource "aws_apigatewayv2_api" "this" {
@@ -59,14 +89,14 @@ resource "aws_apigatewayv2_api" "this" {
   protocol_type = "HTTP"
   cors_configuration {
     allow_origins = var.allowed_origins
-    allow_methods = ["GET", "POST", "PUT"]
+    allow_methods = ["GET", "POST", "PUT", "DELETE"]
     allow_headers = ["content-type", "authorization"]
     max_age       = 3600
   }
 }
 
 resource "aws_apigatewayv2_integration" "this" {
-  for_each               = { lectures = module.lectures, examiner = module.examiner }
+  for_each               = local.functions
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "AWS_PROXY"
   integration_uri        = each.value.invoke_arn
@@ -90,8 +120,15 @@ resource "aws_apigatewayv2_route" "this" {
     "GET /lectures"                             = "lectures"
     "POST /lectures"                            = "lectures"
     "GET /lectures/{id}"                        = "lectures"
+    "DELETE /lectures/{id}"                     = "lectures"
     "PUT /lectures/{id}/progress"               = "lectures"
+    "PUT /lectures/{id}/course"                 = "lectures"
+    "GET /study"                                = "lectures"
+    "PUT /courses"                              = "lectures"
+    "POST /courses/links"                       = "links"
+    "POST /lectures/{id}/ask"                   = "ask"
     "POST /lectures/{id}/topics/{topic}/answer" = "examiner"
+    "POST /lectures/{id}/topics/{topic}/oral"   = "oral"
   }
   api_id             = aws_apigatewayv2_api.this.id
   route_key          = each.key
@@ -111,13 +148,13 @@ resource "aws_apigatewayv2_stage" "default" {
 }
 
 resource "aws_lambda_permission" "api" {
-  for_each      = { lectures = module.lectures.name, examiner = module.examiner.name }
+  for_each      = local.functions
   action        = "lambda:InvokeFunction"
-  function_name = each.value
+  function_name = each.value.name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
 }
 
 output "id" { value = aws_apigatewayv2_api.this.id }
 output "endpoint" { value = aws_apigatewayv2_api.this.api_endpoint }
-output "functions" { value = ["${var.name}-lectures", "${var.name}-examiner"] }
+output "functions" { value = [for k in concat(["lectures"], keys(local.ai)) : "${var.name}-${k}"] }

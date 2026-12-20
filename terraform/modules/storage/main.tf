@@ -48,7 +48,7 @@ resource "aws_s3_bucket_cors_configuration" "media" {
 resource "aws_s3_bucket_lifecycle_configuration" "media" {
   bucket = aws_s3_bucket.media.id
   dynamic "rule" {
-    for_each = { "audio/" = 8, "slides/" = 8, "work/" = 1 }
+    for_each = { "audio/" = 31, "slides/" = 8, "work/" = 1, "transcript/" = 181 }
     content {
       id     = "expire-${trimsuffix(rule.key, "/")}"
       status = "Enabled"

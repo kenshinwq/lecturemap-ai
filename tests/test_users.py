@@ -17,7 +17,8 @@ def test_lecture_remembers_its_owner(cloud):  # noqa: F811
     table, _ = cloud(users=users)
     assert call(event("POST /lectures", GOOD, user="ann"))[0] == 201
     assert table.puts[0]["owner_id"] == "ann"
-    assert [u["Key"]["user_id"] for u in users.updates] == ["ann", "everyone"]
+    assert [u["Key"]["user_id"] for u in users.updates] == ["ann", "everyone", "ann"]
+    assert len(users.updates[2]["ExpressionAttributeValues"][":l"]) == 1  # added to the default subject
 
 
 def test_daily_limit(cloud):  # noqa: F811
@@ -56,8 +57,11 @@ def test_someone_elses_lecture_is_hidden(cloud):  # noqa: F811
 
 
 def test_progress_is_returned_with_the_lecture(cloud):  # noqa: F811
-    cloud(Table(MINE), users=Table({"user_id": "me", "lecture_id": LID, "expires_at": 1, "t0": "green", "t12": "red"}))
-    assert call(event("GET /lectures/{id}", id=LID))[1]["data"]["progress"] == {"t0": "green", "t12": "red"}
+    cloud(Table(MINE), users=Table({"user_id": "me", "lecture_id": LID, "expires_at": 1, "t0": "green", "t12": "red",
+                                          "log_t0": ["100|quiz|5|5"]}))
+    data = call(event("GET /lectures/{id}", id=LID))[1]["data"]
+    assert data["progress"] == {"t0": "green", "t12": "red"}
+    assert data["reviews"] == {"t0": [[100, "quiz", 5, 5]]}
 
 
 def test_progress_is_saved_for_this_student(cloud):  # noqa: F811
