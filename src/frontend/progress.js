@@ -41,8 +41,16 @@ export function standing(course, plan) {
   return { counts, late, advice, total: course.topics.length, now: average(course.topics, course.now), exam: average(plan.topics, course.exam), today: plan.days[0]?.chosen.length || 0 };
 }
 
+/** The range of a forecast in whole answers, as the student sees it. */
+export const inAnswers = ({ low, high }, total) => [low, high].map((p) => Math.round(p * total));
+
 /** Was the forecast right? The range covers 80% of attempts, so a result inside it is normal. */
-export function compare({ right, total }, { low, high }) {
-  const share = right / total;
-  return share < low ? "below" : share > high ? "above" : "inside";
+export function compare({ right, total }, range) {
+  const [from, to] = inAnswers(range, total);
+  return right < from ? "below" : right > to ? "above" : "inside";
 }
+
+const MOST_DOTS = 8;
+/** The dots of one day. A long day keeps a few of them and the number of the rest. */
+export const fold = (dots) => (dots.length > MOST_DOTS
+  ? { shown: dots.slice(0, MOST_DOTS - 1), hidden: dots.length - MOST_DOTS + 1 } : { shown: dots, hidden: 0 });

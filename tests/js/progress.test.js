@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byStage, compare, days, standing, week } from "../../src/frontend/progress.js";
+import { byStage, compare, days, fold, inAnswers, standing, week } from "../../src/frontend/progress.js";
 import { sample } from "../../src/frontend/sample.js";
 import { build, schedule } from "../../src/frontend/study.js";
 
@@ -40,6 +40,18 @@ test("topics go from the best known to the unknown", () => {
 test("the result of a mock exam is compared with the range", () => {
   const range = { low: 0.5, high: 0.7 };
   assert.deepEqual([8, 12, 18].map((right) => compare({ right, total: 20 }, range)), ["below", "inside", "above"]);
+});
+
+test("the verdict of a mock exam agrees with the numbers on the screen", () => {
+  const range = { low: 0.42, high: 0.63 }; // shown as "from 8 to 13" of 20
+  assert.deepEqual(inAnswers(range, 20), [8, 13]);
+  assert.deepEqual([7, 8, 13, 14].map((right) => compare({ right, total: 20 }, range)), ["below", "inside", "inside", "above"]);
+});
+
+test("a long day shows a few dots and the number of the rest", () => {
+  const colours = Array.from({ length: 23 }, () => "done");
+  assert.deepEqual(fold(colours.slice(0, 8)), { shown: colours.slice(0, 8), hidden: 0 });
+  assert.deepEqual(fold(colours), { shown: colours.slice(0, 7), hidden: 16 });
 });
 
 test("the example has mock exams for the session screen", () => {

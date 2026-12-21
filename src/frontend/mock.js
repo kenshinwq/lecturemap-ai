@@ -3,7 +3,7 @@ import * as api from "./api.js";
 import { h, plural } from "./dom.js";
 import { colour, expected } from "./knowledge.js";
 import { MS_PER_DAY } from "./memory.js";
-import { compare } from "./progress.js";
+import { compare, inAnswers } from "./progress.js";
 import { examItems, listOf, reviewsOf, runQuiz, score } from "./quiz.js";
 import { lessonLink } from "./shell.js";
 
@@ -17,7 +17,7 @@ const VERDICT = {
 /** Topics that were never checked give no forecast, only a guess. */
 const meaning = (items, share, forecast) => {
   if (items.filter(({ topic }) => !topic.state).length * 2 > items.length) return "Больше половины этих тем сайт раньше не проверял, поэтому прогноза ещё не было. Теперь он появился.";
-  const [from, to] = [forecast.low, forecast.high].map((p) => Math.round(p * items.length));
+  const [from, to] = inAnswers(forecast, items.length);
   return `Сайт ждал от ${from} до ${to} верных ответов. ${VERDICT[compare(share, forecast)]}`;
 };
 

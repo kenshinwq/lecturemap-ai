@@ -9,7 +9,8 @@ const NS = "http://www.w3.org/2000/svg";
 const CELL = 212;
 const WIDEST = 400;
 const SIDE = 150; // room for the names at both edges
-const HEIGHT = 520;
+const HEIGHT = 520; // of one lecture on a phone
+const WIDE_HEIGHT = 560; // the lowest names have two lines
 const RING = 46;
 // Places for the topics with names; the rest are small dots around the lecture.
 const SPOTS = [[-76, -206], [78, -184], [-82, -124], [74, -104], [-78, 112], [80, 132], [-72, 190], [76, 212]];
@@ -59,7 +60,7 @@ function positions(course, tall, width) {
 export function drawMap(course, onPick, width, tall = width < 700) {
   const groups = positions(course, tall, width);
   const all = new Map(groups.flatMap((g) => g.topics.map((t) => [t.topic.id, t])));
-  const size = tall ? [width, course.lectures.length * HEIGHT] : [Math.max(width, 2 * SIDE + CELL * (course.lectures.length - 1)), HEIGHT];
+  const size = tall ? [width, course.lectures.length * HEIGHT] : [Math.max(width, 2 * SIDE + CELL * (course.lectures.length - 1)), WIDE_HEIGHT];
   const arc = ([a, b]) => {
     const [[x1, y1], [x2, y2]] = [all.get(b).spot, all.get(a).spot];
     return `M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * 0.18} ${(y1 + y2) / 2 - Math.abs(x2 - x1) * 0.18} ${x2} ${y2}`;

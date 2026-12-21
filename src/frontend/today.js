@@ -2,6 +2,7 @@
 import * as api from "./api.js";
 import { h, icon, plural } from "./dom.js";
 import { average, MS_PER_DAY } from "./memory.js";
+import { fold } from "./progress.js";
 import { lessonLink, perDay } from "./shell.js";
 import { level, percent, reason, schedule } from "./study.js";
 
@@ -15,7 +16,10 @@ function timeline(course, days, today, fresh) {
   const room = innerWidth < 560 ? 7 : 11;
   const shown = days.length > room + 1 ? days.slice(0, room) : days;
   const hidden = days.length - shown.length;
-  const dots = (colours) => h("div", { class: "dots" }, colours.map((c) => h("i", { class: c })));
+  const dots = (colours) => {
+    const { shown: few, hidden: rest } = fold(colours);
+    return h("div", { class: "dots" }, rest > 0 && h("small", {}, `+${rest}`), few.map((c) => h("i", { class: c })));
+  };
   const column = (day, i) => h("div", { class: i ? "day" : "day now" },
     dots(i ? day.chosen.map(() => "") : today.map(({ topic }) => (topic.doneToday ? "done" : level(topic, course.now)))),
     h("div", { class: "tick" }), h("b", {}, String(date(day.at).getDate())), h("small", {}, i ? weekday(day.at) : "Сегодня"));
